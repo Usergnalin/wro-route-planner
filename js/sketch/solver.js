@@ -34,7 +34,9 @@ RP.Sketch.buildPlan = function(sk, soft) {
     var c = sk.constraints[cids[i]];
     def = RP.Sketch.constraintDefs[c.type];
     if (!def) continue;
-    items.push({ obj: c, def: def, row: m, eqs: def.equations, weight: def.weight });
+    var ranged = !!def.hasValue && RP.Sketch.isRange(c);
+    if (ranged) def = RP.Sketch.rangedDef(def);
+    items.push({ obj: c, def: def, row: m, eqs: def.equations, weight: def.weight, ranged: ranged });
     m += def.equations;
   }
 
@@ -56,7 +58,59 @@ RP.Sketch.buildPlan = function(sk, soft) {
     }
   }
 
-  return { items: items, m: m };
+  var ranges = 0;
+  for (i = 0; i < items.length; i++) if (items[i].ranged) ranges += items[i].eqs;
+  return { items: items, m: m, ranges: ranges };
+};
+
+// ---- ranges -----------------------------------------------------------
+// A constraint with a value can instead hold it within a RANGE: c.min
+// and / or c.max (same units as c.value; either may be absent for "at
+// least" / "at most"). c.value is kept for switching back.
+//
+// Its row is zero anywhere inside the range and pushes back only outside
+// it, by how far outside - the constraint's own residual measured against
+// the nearer limit, so the same maths serves every kind of value (lengths,
+// distances to lines, angles - wrapped about the middle of the range -
+// curve radii). Inside the range it removes no freedom: geometry stays
+// wherever it is put, and dragging moves freely up to a limit and then
+// slides along it.
+RP.Sketch.isRange = function(c) {
+  return !!c && ((c.min != null && isFinite(c.min)) || (c.max != null && isFinite(c.max)));
+};
+RP.Sketch.RANGE_SLACK = 1e-9;    // inside by this much counts as inside
+var rangedDefs = {};
+RP.Sketch.rangedDef = function(base) {
+  var key = base.label + '|' + base.weight;
+  if (rangedDefs[key] && rangedDefs[key].base === base) return rangedDefs[key];
+  // How far outside the range the value is: 0 inside, signed outside.
+  function outside(g, c) {
+    var lo = (c.min != null && isFinite(c.min)) ? c.min : null;
+    var hi = (c.max != null && isFinite(c.max)) ? c.max : null;
+    var ref = (lo != null && hi != null) ? (lo + hi) / 2 : (lo != null ? lo : hi);
+    var saved = c.value, tmp = [0];
+    c.value = ref;
+    base.residual(g, c, tmp, 0);
+    c.value = saved;
+    var d = tmp[0], slack = RP.Sketch.RANGE_SLACK * (1 + Math.abs(ref));
+    if (lo != null && hi != null) {
+      var half = (hi - lo) / 2;
+      if (Math.abs(d) <= half + slack) return 0;
+      return d > 0 ? d - half : d + half;
+    }
+    if (lo != null) return d < -slack ? d : 0;
+    return d > slack ? d : 0;
+  }
+  var def = {
+    base: base, label: base.label, glyph: base.glyph, hasValue: true,
+    equations: base.equations, weight: base.weight,
+    residual: function(g, c, r, row) { r[row] = outside(g, c); },
+    jacobian: function(g, c, J, row) {
+      if (outside(g, c) !== 0) base.jacobian(g, c, J, row);
+    }
+  };
+  rangedDefs[key] = def;
+  return def;
 };
 
 // Fill r (and optionally J) at the parameter values visible through `g`.
@@ -140,7 +194,9 @@ function solveCore(sk, opts) {
     var status;
     if (n === 0) status = ok ? 'full' : 'conflict';
     else if (!ok) status = 'conflict';
-    else if (m > rank) status = 'redundant';
+    // A range sitting inside its limits is a zero row: it states nothing
+    // yet, so it is not redundant either.
+    else if (m - plan.ranges > rank) status = 'redundant';
     else if (dof > 0) status = 'under';
     else status = 'full';
     sk.status = status;

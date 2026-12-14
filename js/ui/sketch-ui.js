@@ -304,8 +304,47 @@ RP.constraintUnit = function(type) {
 RP.formatConstraintValue = function(c) {
   var def = RP.Sketch.constraintDefs[c.type];
   if (!def || !def.hasValue) return '';
-  return RP.constraintToDisplay(c.type, c.value).toFixed(1) + RP.constraintUnit(c.type);
+  var u = RP.constraintUnit(c.type);
+  function d(v) { return RP.constraintToDisplay(c.type, v).toFixed(1); }
+  if (RP.Sketch.isRange(c)) {
+    var lo = c.min != null && isFinite(c.min), hi = c.max != null && isFinite(c.max);
+    if (lo && hi) return d(c.min) + '–' + d(c.max) + u;
+    return lo ? '≥ ' + d(c.min) + u : '≤ ' + d(c.max) + u;
+  }
+  return d(c.value) + u;
 };
+
+// A constraint's value as typed: a number (or numeric string) sets it; an
+// object { range: true, min, max } (display units, either limit may be
+// blank) holds it within a range; { range: false, value } sets it.
+// -> { value, min, max } in sketch units, or { error }. `measured` (sketch
+// units) fills a blank set value.
+RP.parseConstraintSpec = function(type, spec, measured) {
+  function num(v) {
+    if (v === undefined || v === null || String(v).trim() === '') return null;
+    var n = Number(v);
+    return isFinite(n) ? RP.constraintFromDisplay(type, n) : NaN;
+  }
+  if (spec && typeof spec === 'object' && spec.range) {
+    var lo = num(spec.min), hi = num(spec.max);
+    if ((lo !== null && isNaN(lo)) || (hi !== null && isNaN(hi))) return { error: 'Limits must be numbers' };
+    if (lo === null && hi === null) return { error: 'Give a minimum, a maximum or both' };
+    if (lo !== null && hi !== null && lo > hi) return { error: 'The minimum is above the maximum' };
+    var mid = (lo !== null && hi !== null) ? (lo + hi) / 2 : (lo !== null ? lo : hi);
+    return { value: measured != null ? measured : mid, min: lo, max: hi };
+  }
+  var raw = (spec && typeof spec === 'object') ? spec.value : spec;
+  var v = num(raw);
+  if (v === null) v = measured;
+  if (v == null || isNaN(v)) return { error: 'Value must be a number' };
+  return { value: v, min: null, max: null };
+};
+
+function writeSpec(c, parsed) {
+  c.value = parsed.value;
+  if (parsed.min != null) c.min = parsed.min; else delete c.min;
+  if (parsed.max != null) c.max = parsed.max; else delete c.max;
+}
 
 // displayValue omitted -> measure the current geometry.
 // A user-added constraint that conflicts is KEPT (and shown red) so the
@@ -335,18 +374,17 @@ RP.applyConstraint = function(type, displayValue) {
     if (atEnd != null) { type = 'smooth_tangent_at'; refs = [refs[0], refs[1], atEnd]; }
   }
   var def = RP.Sketch.constraintDefs[type];
-  var value;
+  var parsed = null;
   if (def.hasValue) {
-    value = (displayValue === undefined || displayValue === null || displayValue === '')
-      ? RP.measureConstraint(type, refs)
-      : RP.constraintFromDisplay(type, Number(displayValue));
-    if (!isFinite(value)) return { ok: false, message: 'Value must be a number' };
+    parsed = RP.parseConstraintSpec(type, displayValue, RP.measureConstraint(type, refs));
+    if (parsed.error) return { ok: false, message: parsed.error };
   }
 
   RP.pushHistory('Add ' + type);
   var c;
   try {
-    c = RP.Sketch.addConstraint(RP.sketch, type, refs, value);
+    c = RP.Sketch.addConstraint(RP.sketch, type, refs, parsed ? parsed.value : undefined);
+    if (parsed) writeSpec(c, parsed);
   } catch (err) {
     RP.undoStack.pop();
     return { ok: false, message: err.message };
@@ -366,13 +404,15 @@ RP.deleteConstraint = function(id) {
   return true;
 };
 
+// displayValue: a number, or a spec as RP.parseConstraintSpec takes. A
+// range keeps the current value as the one to go back to.
 RP.setConstraintValue = function(id, displayValue) {
   var c = RP.sketch && RP.sketch.constraints[id];
   if (!c) return false;
-  var v = RP.constraintFromDisplay(c.type, Number(displayValue));
-  if (!isFinite(v)) return false;
+  var parsed = RP.parseConstraintSpec(c.type, displayValue, c.value);
+  if (parsed.error) return false;
   RP.pushHistory('Edit constraint');
-  c.value = v;
+  writeSpec(c, parsed);
   RP.solveSketch();
   RP.refreshSketchUI();
   return true;
@@ -424,16 +464,12 @@ RP.buildAnnotations = function() {
     // A driving dimension bolds the readout that is already there rather
     // than adding a second overlapping one: distance drives a line's
     // length, a curve's radius its radius.
-    if (c.type === 'distance' && c.refs.length === 1 && ann[c.refs[0]]) {
+    // A RANGE does not drive the number - it is still measured - so the
+    // readout is marked as limited instead (RP.drawSketchOverlay).
+    if ((c.type === 'distance' && c.refs.length === 1 || c.type === 'smooth_radius') && ann[c.refs[0]]) {
       var a = ensure(c.refs[0]);
-      a.bold = true;
+      if (RP.Sketch.isRange(c)) a.ranged = true; else a.bold = true;
       a.driverId = c.id;
-      continue;
-    }
-    if (c.type === 'smooth_radius' && ann[c.refs[0]]) {
-      var ar = ensure(c.refs[0]);
-      ar.bold = true;
-      ar.driverId = c.id;
       continue;
     }
     ensure(c.refs[0]).badges.push({ id: c.id, type: c.type, value: c.value });
@@ -589,9 +625,11 @@ RP.drawSketchOverlay = function(ctx) {
       ctx.font = (a.bold ? 'bold ' : '') + fs + 'px -apple-system, sans-serif';
       ctx.lineWidth = 3.5 / s;
       ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-      ctx.strokeText(a.label, lx, ly);
-      ctx.fillStyle = a.bold ? '#ffd166' : '#9fe89f';
-      ctx.fillText(a.label, lx, ly);
+      // A ranged readout is bracketed and blue: limited, still measured
+      var text = a.ranged ? '⟨' + a.label + '⟩' : a.label;
+      ctx.strokeText(text, lx, ly);
+      ctx.fillStyle = a.bold ? '#ffd166' : (a.ranged ? '#8fd3ff' : '#9fe89f');
+      ctx.fillText(text, lx, ly);
       if (a.driverId != null) {
         RP._badgeHits.push({ id: a.driverId, x: lx, y: ly });
         if (RP.selectedConstraintId === a.driverId) {
@@ -824,9 +862,21 @@ RP.updateConstraintDetail = function() {
   var html = '<div class="ap-row"><span>' + RP.constraintIconHTML(c.type) + ' ' +
              ((def && def.label) || c.type) + '</span></div>';
   if (def && def.hasValue) {
-    html += '<label class="ap-row"><span>Value (' + RP.constraintUnit(c.type) + ')</span>' +
-            '<input type="number" id="cd-value" step="0.1" value="' +
-            RP.constraintToDisplay(c.type, c.value).toFixed(2) + '"></label>';
+    var ranged = RP.Sketch.isRange(c), u = RP.constraintUnit(c.type);
+    var dv = function(v) { return (v == null || !isFinite(v)) ? '' : RP.constraintToDisplay(c.type, v).toFixed(2); };
+    html += '<div class="ap-row cd-mode" role="radiogroup">' +
+              '<label><input type="radio" name="cd-mode" value="value"' + (ranged ? '' : ' checked') + '>Set value</label>' +
+              '<label><input type="radio" name="cd-mode" value="range"' + (ranged ? ' checked' : '') + '>Range</label></div>';
+    if (ranged) {
+      html += '<label class="ap-row"><span>Minimum (' + u + ')</span><input type="number" id="cd-min" step="any" ' +
+                'placeholder="none" value="' + dv(c.min) + '"></label>' +
+              '<label class="ap-row"><span>Maximum (' + u + ')</span><input type="number" id="cd-max" step="any" ' +
+                'placeholder="none" value="' + dv(c.max) + '"></label>' +
+              '<div class="ap-row"><span>Now</span><span>' + RP.constraintToDisplay(c.type, RP.measureConstraint(c.type, c.refs)).toFixed(2) + ' ' + u + '</span></div>';
+    } else {
+      html += '<label class="ap-row"><span>Value (' + u + ')</span>' +
+              '<input type="number" id="cd-value" step="0.1" value="' + dv(c.value) + '"></label>';
+    }
   }
   html += '<div class="ap-actions"><button id="cd-del" class="sidebar-small-btn danger">' + RP.icon('trash') + 'Delete constraint</button></div>';
   host.innerHTML = html;
@@ -834,6 +884,27 @@ RP.updateConstraintDetail = function() {
   var valEl = document.getElementById('cd-value');
   if (valEl) valEl.addEventListener('change', function() {
     RP.setConstraintValue(c.id, this.value);
+  });
+  var minEl = document.getElementById('cd-min'), maxEl = document.getElementById('cd-max');
+  function applyRange() {
+    if (!RP.setConstraintValue(c.id, { range: true, min: minEl.value, max: maxEl.value })) {
+      RP.updateConstraintDetail();     // put back what it was
+    }
+  }
+  if (minEl) minEl.addEventListener('change', applyRange);
+  if (maxEl) maxEl.addEventListener('change', applyRange);
+  Array.prototype.forEach.call(host.querySelectorAll('input[name="cd-mode"]'), function(r) {
+    r.addEventListener('change', function() {
+      if (this.value === 'range') {
+        // Start from +-10% around where it is now
+        var now = RP.constraintToDisplay(c.type, RP.measureConstraint(c.type, c.refs));
+        var d = Math.max(Math.abs(now) * 0.1, 1);
+        RP.setConstraintValue(c.id, { range: true, min: now - d, max: now + d });
+      } else {
+        RP.setConstraintValue(c.id, { range: false, value: RP.constraintToDisplay(c.type, RP.measureConstraint(c.type, c.refs)) });
+      }
+      RP.updateConstraintDetail();
+    });
   });
   var delEl = document.getElementById('cd-del');
   if (delEl) delEl.addEventListener('click', function() {
@@ -926,20 +997,136 @@ RP.updateConstraintList = function() {
   }
 };
 
+// The value dialog: our own, not the browser's prompt(), so a value can
+// be a set number or a RANGE (radio buttons switch). One at a time.
+//   opts: { title, unit, value, range (bool), min, max, allowRange }
+//         - numbers in display units, min / max may be null
+//   onOk(spec): spec as RP.parseConstraintSpec takes; return
+//         { ok, message } - a failure keeps the dialog open with the message.
+//   onCancel(): optional.
+RP.openValueDialog = function(opts, onOk, onCancel) {
+  RP.closeValueDialog();
+  var fmt = function(v) { return (v == null || !isFinite(v)) ? '' : String(Number(Number(v).toFixed(3))); };
+  var back = document.createElement('div');
+  back.id = 'value-backdrop';
+  var dlg = document.createElement('div');
+  dlg.id = 'value-dialog';
+  dlg.setAttribute('role', 'dialog');
+  dlg.setAttribute('aria-modal', 'true');
+  var unit = opts.unit ? ' <small>(' + opts.unit + ')</small>' : '';
+  dlg.innerHTML =
+    '<h3>' + (opts.title || 'Value') + '</h3>' +
+    (opts.allowRange !== false
+      ? '<div class="vd-mode" role="radiogroup">' +
+          '<label><input type="radio" name="vd-mode" value="value"' + (opts.range ? '' : ' checked') + '>Set value</label>' +
+          '<label><input type="radio" name="vd-mode" value="range"' + (opts.range ? ' checked' : '') + '>Range</label>' +
+        '</div>'
+      : '') +
+    '<div class="vd-fields vd-value"><label><span>Value' + unit + '</span>' +
+      '<input type="number" step="any" id="vd-value" value="' + fmt(opts.value) + '"></label></div>' +
+    '<div class="vd-fields vd-range"><label><span>Minimum' + unit + '</span>' +
+      '<input type="number" step="any" id="vd-min" value="' + fmt(opts.min) + '" placeholder="none"></label>' +
+      '<label><span>Maximum' + unit + '</span>' +
+      '<input type="number" step="any" id="vd-max" value="' + fmt(opts.max) + '" placeholder="none"></label>' +
+      '<div class="vd-hint">Free to move anywhere in between - drag to try it out. ' +
+      'Leave one blank for "at least" or "at most".</div></div>' +
+    '<div class="vd-msg" role="alert"></div>' +
+    '<div class="vd-actions"><button type="button" class="pill-btn vd-cancel">Cancel</button>' +
+      '<button type="button" class="pill-btn primary vd-ok">OK</button></div>';
+  document.body.appendChild(back);
+  document.body.appendChild(dlg);
+
+  var valEl = dlg.querySelector('#vd-value'), minEl = dlg.querySelector('#vd-min'),
+      maxEl = dlg.querySelector('#vd-max'), msg = dlg.querySelector('.vd-msg');
+  function isRange() {
+    var r = dlg.querySelector('input[name="vd-mode"][value="range"]');
+    return !!(r && r.checked);
+  }
+  function show() {
+    var range = isRange();
+    dlg.classList.toggle('is-range', range);
+    // Switching to a range around the current value: +-10% to start from
+    if (range && minEl.value === '' && maxEl.value === '' && valEl.value !== '') {
+      var v = Number(valEl.value), d = Math.max(Math.abs(v) * 0.1, 1);
+      minEl.value = fmt(v - d); maxEl.value = fmt(v + d);
+    }
+    var f = range ? minEl : valEl;
+    f.focus(); f.select();
+  }
+  function ok() {
+    var spec = isRange() ? { range: true, min: minEl.value, max: maxEl.value }
+                         : { range: false, value: valEl.value };
+    var res = onOk(spec);
+    if (res && res.ok === false) { msg.textContent = res.message || 'Not applied'; return; }
+    RP.closeValueDialog();
+  }
+  function cancel() { RP.closeValueDialog(); if (onCancel) onCancel(); }
+  Array.prototype.forEach.call(dlg.querySelectorAll('input[name="vd-mode"]'), function(r) {
+    r.addEventListener('change', show);
+  });
+  dlg.querySelector('.vd-ok').addEventListener('click', ok);
+  dlg.querySelector('.vd-cancel').addEventListener('click', cancel);
+  back.addEventListener('mousedown', cancel);
+  // Keys stay in the dialog: Enter applies, Escape cancels, and nothing
+  // reaches the canvas shortcuts behind it.
+  dlg.addEventListener('keydown', function(e) {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); ok(); }
+    else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+  });
+  show();
+};
+
+RP.closeValueDialog = function() {
+  ['value-dialog', 'value-backdrop'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  });
+};
+
+// The dialog for a constraint's value: a new one (type + the current
+// selection) or an existing one (c). Applies on OK.
+function constraintDialogOpts(type, measured, c) {
+  var def = RP.Sketch.constraintDefs[type];
+  var d = function(v) { return (v == null || !isFinite(v)) ? null : RP.constraintToDisplay(type, v); };
+  var range = !!c && RP.Sketch.isRange(c);
+  return {
+    title: (def.label || type) + (c ? '' : ''),
+    unit: RP.constraintUnit(type),
+    value: d(c ? c.value : measured),
+    range: range,
+    min: range ? d(c.min) : null,
+    max: range ? d(c.max) : null
+  };
+}
+
 // Prompted variant used by the palette buttons and keyboard shortcuts.
+// With a value it opens the value dialog and applies on OK, returning
+// { ok: true, pending: true } straight away.
 RP.promptConstraint = function(type) {
   type = RP.resolveConstraintType(type);
   var refs = RP.constraintRefsFor(type);
   if (!refs) return { ok: false, message: 'Selection does not fit "' + type + '"' };
   var def = RP.Sketch.constraintDefs[type];
   if (!def.hasValue) return RP.applyConstraint(type);
-  var current = RP.constraintToDisplay(type, RP.measureConstraint(type, refs));
-  var entered = prompt(
-    (def.label || type) + ' (' + RP.constraintUnit(type) + '):',
-    current.toFixed(2)
-  );
-  if (entered === null) return { ok: false, cancelled: true };
-  return RP.applyConstraint(type, entered);
+  RP.openValueDialog(constraintDialogOpts(type, RP.measureConstraint(type, refs), null), function(spec) {
+    return RP.applyConstraint(type, spec);
+  });
+  return { ok: true, pending: true };
+};
+
+// Edit an existing constraint's value or range in the dialog.
+RP.editConstraintValue = function(id) {
+  var c = RP.sketch && RP.sketch.constraints[id];
+  var def = c && RP.Sketch.constraintDefs[c.type];
+  if (!def || !def.hasValue) return false;
+  RP.openValueDialog(constraintDialogOpts(c.type, c.value, c), function(spec) {
+    var done = RP.setConstraintValue(id, spec);
+    if (!done) return { ok: false, message: RP.parseConstraintSpec(c.type, spec, c.value).error || 'Not applied' };
+    RP.updateConstraintDetail();
+    return { ok: true };
+  });
+  return true;
 };
 
 RP.wireConstraintPanel = function() {

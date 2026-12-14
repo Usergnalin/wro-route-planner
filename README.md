@@ -262,6 +262,16 @@ All modules extend the shared `window.RP` namespace. `core.js` initializes the n
       one you get is decided by what's selected. The solver and the saved
       file still store the specific constraint — only the button/key is
       shared
+- [x] Ranges instead of set values — any constraint with a number
+      (length, distance, distance to a line, angle, curve radius) can hold
+      it within a range instead (`min`–`max`, or just "at least" / "at
+      most"). Inside the range it removes no freedom, so you can drag to
+      try a route out and it stops at the limits. Set in the value dialog
+      (our own, with a **Set value / Range** switch; double-click a
+      dimension on the canvas to change it) or the Selected Constraint
+      panel. In the solver a range is the constraint's own residual
+      measured against the nearer limit, zero inside
+      (`RP.Sketch.rangedDef`), and it does not count as redundant
 - [x] Fit-to-view
 
 ### Output

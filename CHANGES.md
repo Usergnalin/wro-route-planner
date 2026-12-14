@@ -1,3 +1,34 @@
+# Changes — 2026-12-14 (2)
+
+## Ranges instead of set values, and a value dialog
+
+**Why:** routes were being tuned by leaving dimensions off and dragging,
+because a set value commits to one number. A range says what is
+acceptable and leaves the rest free.
+
+**Added**
+- **Ranges** on every constraint with a value (distance, distance to a
+  line, angle, curve radius): `c.min` / `c.max` (either may be absent:
+  "at least" / "at most"), `c.value` kept for switching back. In the
+  solver (`RP.Sketch.rangedDef`, js/sketch/solver.js) the row is the
+  constraint's own residual measured against the nearer limit - angles
+  wrap about the middle of the range - and zero inside, so inside it
+  removes no freedom and dragging slides along a limit. A range inside
+  its limits is a zero row and is not counted as redundant; one that
+  contradicts a set value is a conflict.
+- **Value dialog** (`RP.openValueDialog`, js/ui/sketch-ui.js) replacing
+  the browser prompt for constraint values: **Set value / Range** radio
+  switch (a range starts at +-10% around the current value), Enter
+  applies, Escape cancels, a bad range is explained and the dialog stays
+  open. Double-click a dimension on the canvas to edit it.
+- **Selected Constraint panel:** the same switch, with min / max fields
+  and the value now.
+- A ranged length or radius readout is bracketed and blue (limited, still
+  measured) rather than bold (driven); the constraint list shows the
+  range ("50.0–150.0mm", "≥ 50.0mm").
+
+**Tests:** tests/ranges.js.
+
 # Changes — 2026-12-14
 
 ## Arcs and smooth corners are one Curve

@@ -226,6 +226,11 @@ RP.initEvents = function() {
       // Constraint badges are clickable, which highlights them in the list.
       var badgeId = RP.badgeHitTest ? RP.badgeHitTest(pCon.x, pCon.y) : null;
       if (badgeId != null) {
+        // Double-click a dimension to change its value or range
+        if (e.detail === 2 && RP.editConstraintValue && RP.editConstraintValue(badgeId)) {
+          RP.selectConstraint(badgeId);
+          return;
+        }
         RP.selectConstraint(RP.selectedConstraintId === badgeId ? null : badgeId);
         return;
       }
