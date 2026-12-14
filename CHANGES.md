@@ -1,3 +1,68 @@
+# Changes — 2026-12-14
+
+## Arcs and smooth corners are one Curve
+
+**Why:** the robot library now drives both with one call,
+`bot.curve(angle, radius, {.ramp})` - an arc is just ramp 0. Two kinds of
+geometry for one movement meant two tools, two templates and two sets of
+constraints for the same thing. The smooth corner's corner point (where
+its tangents meet) is also the more useful handle on a mat than an arc's
+centre: lines run through it, so tangency is visible and constrainable.
+What the corner point could not do was turn 180 degrees or more.
+
+**Changed** - one **Curve** entity (`js/sketch/smooth.js`, type key still
+`smooth` for save files and templates):
+
+- **Ramp 0 is an arc** (now the default); above 0 it eases in and out as
+  before.
+- **One or two corner points.** One: where the start and end tangents
+  cross, turns under 180 degrees. Two: the curve split where its heading
+  has turned half way (the apex), each corner point where an end tangent
+  meets the tangent there - so each half turns under 180 and the whole
+  curve up to just under 360. A U-turn is two 90 degree halves, and the
+  edge between the corner points is its middle tangent: put both on a
+  line to set how far the U reaches. Three internal equations, written as
+  ratios (outer legs equal, diagonals equal, apex edge = 2 rho(theta) x
+  leg), so different start / end ramps later would only change the ratios.
+- **One corner point <-> two** from the Selected Geometry panel
+  (`RP.splitCurve` / `RP.joinCurve`); the curve itself does not move, and
+  tangency on the end lines follows. Joining only under 170 degrees.
+- **Drawing** between two line ends joins them smoothly - one corner point
+  if the tangents cross ahead, two for the long way round (parallel
+  opposite lines give a U-turn). From one line end it starts along that
+  line, so the line already drawn does not move.
+- **Constraints:** `smooth_tangent_at` (new; oriented tangency at an end,
+  what auto-tangency, the Tangent button at a shared end and converted
+  arcs use - a fold-back is an error of pi, as `tangent_at` was for arcs),
+  `smooth_tangent` (new; a line touching the curve part way along),
+  `smooth_equal` (new; equal radius), `point_on_smooth`, `smooth_radius`.
+- **Lines drawn from a curve end** are made tangent (seeded about the end
+  so they keep their length), as lines from arc ends were.
+- **Integration** is composite Simpson (was midpoint): the shape and its
+  inverse agree to ~1e-10, so a converted arc keeps its radius exactly.
+
+**Removed:** the arc entity, the Arc tool, the `arc` move and movement
+template, `tangent` / `tangent_at` / `radius` / `point_on_arc` and arc
+`equal`, `flipArc`, and the solver's arc-only drag guards (replaced by one
+that refuses a drag step that breaks a curve or swings an end round).
+
+**Old saves:** every arc is converted on load (`RP.Sketch.convertArcs`,
+also run before any solve): same circle, same id and ends, one corner
+point up to 150 degrees and two beyond; radius -> `smooth_radius`,
+endpoint tangency (including a plain tangent whose line meets an end) ->
+`smooth_tangent_at`, other tangency -> `smooth_tangent`, point-on-arc ->
+`point_on_smooth`, equal arcs -> `smooth_equal`; the centre point goes.
+`arc` route moves become curve moves (`RP.migrateArcMoves`). Checked on
+two real projects (12 arcs, one 180 degree): every radius and angle kept,
+same degrees of freedom, still solves cleanly. A project's custom Arc
+template is not carried over - check its **Curve** template in Robot &
+Code (`{angle}` clockwise-positive, `{radius}` always positive,
+`{reversed}`).
+
+**Tests:** `tests/arc.js` replaced by `tests/curve.js` (U-turns, past 180,
+split/join, the new constraints, arc conversion, and the arc suite's drag
+and auto-tangency robustness checks redone on curves).
+
 # Changes — 2026-11-27
 
 ## Smooth corners: their own sketch geometry
