@@ -273,17 +273,17 @@ check('a genuinely inconsistent sketch is still reported as conflicting', () => 
 });
 
 // ---- entity-contributed equations ------------------------------------
-check('arc keeps both endpoints on the same radius', () => {
+check('a curve keeps its corner point equidistant from both ends', () => {
   const sk = S.create();
-  const c = S.addPoint(sk, 0, 0);
-  const a = S.addPoint(sk, 100, 0);
-  const b = S.addPoint(sk, 0, 90);        // wrong radius on purpose
-  S.addArc(sk, c.id, a.id, b.id, true);
-  S.addConstraint(sk, 'fix', [c.id]);
+  const v = S.addPoint(sk, 100, 0);
+  const a = S.addPoint(sk, 0, 0);
+  const b = S.addPoint(sk, 100, 90);      // unequal legs on purpose
+  S.addSmooth(sk, a.id, v.id, b.id, 0);
+  S.addConstraint(sk, 'fix', [v.id]);
   S.addConstraint(sk, 'fix', [a.id]);
   const res = S.solve(sk);
   assert(res.ok, 'solve failed: ' + JSON.stringify(res));
-  assertClose(dist(c, b), 100, 1e-7, 'arc endpoint radius');
+  assertClose(dist(v, b), 100, 1e-7, 'equal legs');
 });
 
 // ---- equal ------------------------------------------------------------
@@ -303,21 +303,19 @@ check('equal makes two lines the same length', () => {
     'the free line should have grown to match the pinned one');
 });
 
-check('equal makes two arcs the same radius', () => {
+check('smooth_equal makes two curves the same radius', () => {
   const sk = S.create();
-  const c1 = S.addPoint(sk, 0, 0), p1 = S.addPoint(sk, 100, 0), p2 = S.addPoint(sk, 0, 100);
-  const c2 = S.addPoint(sk, 400, 0), q1 = S.addPoint(sk, 440, 0), q2 = S.addPoint(sk, 400, 40);
-  const a1 = S.addArc(sk, c1.id, p1.id, p2.id, true);
-  const a2 = S.addArc(sk, c2.id, q1.id, q2.id, true);
-  S.addConstraint(sk, 'fix', [c1.id]);
-  S.addConstraint(sk, 'fix', [p1.id]);
-  S.addConstraint(sk, 'fix', [c2.id]);
-  S.addConstraint(sk, 'equal', [a1.id, a2.id]);
-
-  const res = S.solve(sk);
-  assert(res.ok, 'solve failed: ' + JSON.stringify(res));
-  assertClose(Math.hypot(q1.x - c2.x, q1.y - c2.y), 100, 1e-6,
-    'the second arc should have taken the first one\'s radius');
+  // a quarter arc of radius 100, and one of radius 40
+  const p1 = S.addPoint(sk, 0, 0), v1 = S.addPoint(sk, 100, 0), p2 = S.addPoint(sk, 100, 100);
+  const q1 = S.addPoint(sk, 400, 0), v2 = S.addPoint(sk, 440, 0), q2 = S.addPoint(sk, 440, 40);
+  const a1 = S.addSmooth(sk, p1.id, v1.id, p2.id, 0);
+  const a2 = S.addSmooth(sk, q1.id, v2.id, q2.id, 0);
+  [p1, v1, p2, q1].forEach(p => S.addConstraint(sk, 'fix', [p.id]));
+  S.addConstraint(sk, 'smooth_equal', [a1.id, a2.id]);
+  const res2 = S.solve(sk);
+  assert(res2.ok, 'solve failed: ' + JSON.stringify(res2));
+  assertClose(S.smoothGeometry(sk, a2).radius, 100, 1e-6,
+    'the second curve should have taken the first one\'s radius');
 });
 
 check('equal is symmetric — either line can be the one that moves', () => {
@@ -335,12 +333,12 @@ check('equal is symmetric — either line can be the one that moves', () => {
     'the short line should have grown instead');
 });
 
-check('equal refuses a line paired with an arc', () => {
+check('equal refuses a line paired with a curve', () => {
   const sk = S.create();
   const a = S.addPoint(sk, 0, 0), b = S.addPoint(sk, 100, 0);
   const line = S.addLine(sk, a.id, b.id);
-  const c = S.addPoint(sk, 300, 0), p = S.addPoint(sk, 340, 0), q = S.addPoint(sk, 300, 40);
-  const arc = S.addArc(sk, c.id, p.id, q.id, true);
+  const c = S.addPoint(sk, 300, 0), p = S.addPoint(sk, 340, 0), q = S.addPoint(sk, 340, 40);
+  const arc = S.addSmooth(sk, c.id, p.id, q.id, 0);
 
   let threw = null;
   try { S.addConstraint(sk, 'equal', [line.id, arc.id]); } catch (e) { threw = e; }

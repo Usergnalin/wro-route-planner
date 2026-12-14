@@ -701,7 +701,7 @@ check('old flat code configs become per-movement parameters', () => {
   assert(RP.findParam('turn', 'speed').default === '175', 'global speed became Turn’s default');
   assert(RP.findParam('forward', 'mode').type === 'text', 'other placeholders become text parameters');
   assert(RP.findParam('linetrace_junct', 'junctions').default === '1', 'junctions default 1');
-  assert(c.movements.arc.template.indexOf('turn_arc') >= 0, 'a movement the old save never had is backfilled');
+  assert(c.movements.smooth.template.indexOf('curve') >= 0, 'a movement the old save never had is backfilled');
   assert(!('defaultSpeed' in c) && !('forwardTemplate' in c), 'old keys are gone');
 });
 

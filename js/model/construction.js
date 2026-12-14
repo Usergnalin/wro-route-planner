@@ -60,7 +60,7 @@ function _freshDoc() {
 // tool, not a second solver scope, so nothing here touches the sketch.
 //
 // The gate is applied once, in rebuildLines, where the `visible` field of
-// the RP.lines/arcs/points view is computed. Every consumer already reads
+// the RP.lines/smooths/points view is computed. Every consumer already reads
 // that field — render, snap, hit tests, selection, the layer list — so
 // they all inherit group hiding without knowing groups exist.
 RP.groups = [];
@@ -281,7 +281,6 @@ RP.resetSketch = function() {
   RP.activeDocId = RP.DOC_MAT;
   RP.documents = {};
   RP.lines = [];
-  RP.arcs = [];
   RP.smooths = [];
   RP.points = [];
   RP.selectedLineId = null;
@@ -292,7 +291,6 @@ RP.rebuildLines = function() {
   var sk = RP.ensureSketch();
   var ids = RP.Sketch.entityIds(sk);
   var out = [];
-  var arcsOut = [];
   var smoothsOut = [];
   var ptsOut = [];
   for (var i = 0; i < ids.length; i++) {
@@ -300,7 +298,7 @@ RP.rebuildLines = function() {
     if (!e) continue;
 
     // A standalone point is a point that carries construction metadata of
-    // its own. Points owned by a line or arc have none, which is what
+    // its own. Points owned by a line or curve have none, which is what
     // keeps endpoints out of this view.
     if (e.type === 'point') {
       var pm = RP.constructionMeta[e.id];
@@ -315,42 +313,23 @@ RP.rebuildLines = function() {
       continue;
     }
 
-    if (e.type === 'arc') {
-      var am = RP.constructionMeta[e.id];
-      if (!am) continue;
-      var ac = sk.entities[e.center], ap1 = sk.entities[e.p1], ap2 = sk.entities[e.p2];
-      if (!ac || !ap1 || !ap2) continue;
-      var ageo = RP.Sketch.arcGeometry(sk, e);
-      arcsOut.push({
-        id: e.id, center: e.center, p1: e.p1, p2: e.p2, ccw: !!e.ccw,
-        cx: ac.x, cy: ac.y,
-        x1: ap1.x, y1: ap1.y, x2: ap2.x, y2: ap2.y,
-        radius: ageo ? ageo.radius : 0,
-        sweep: ageo ? ageo.sweep : 0,
-        role: am.role || 'construction',
-        // Radius, measured live like line lengths.
-        label: ageo ? ('R ' + RP.constructionLabel(0, 0, ageo.radius, 0)) : null,
-        group: am.group != null ? am.group : null,
-        name: am.label || null,
-        visible: am.visible !== false && RP.groupVisible(am.group)
-      });
-      continue;
-    }
-
     if (e.type === 'smooth') {
       var sm = RP.constructionMeta[e.id];
       if (!sm) continue;
       var s1 = sk.entities[e.p1], sv = sk.entities[e.vertex], s2 = sk.entities[e.p2];
-      if (!s1 || !sv || !s2) continue;
+      var sv2 = e.vertex2 != null ? sk.entities[e.vertex2] : null;
+      if (!s1 || !sv || !s2 || (e.vertex2 != null && !sv2)) continue;
       var sgeo = RP.Sketch.smoothGeometry(sk, e);
       smoothsOut.push({
-        id: e.id, p1: e.p1, vertex: e.vertex, p2: e.p2, ramp: RP.Sketch.smoothRamp(e),
+        id: e.id, p1: e.p1, vertex: e.vertex, vertex2: e.vertex2 != null ? e.vertex2 : null,
+        p2: e.p2, ramp: RP.Sketch.smoothRamp(e),
         x1: s1.x, y1: s1.y, vx: sv.x, vy: sv.y, x2: s2.x, y2: s2.y,
+        v2x: sv2 ? sv2.x : null, v2y: sv2 ? sv2.y : null,
         radius: sgeo ? sgeo.radius : 0,
         sweep: sgeo ? sgeo.sweep : 0,
         role: sm.role || 'construction',
-        // Tightest radius, measured live like line lengths.
-        label: sgeo ? ('Rmin ' + RP.constructionLabel(0, 0, sgeo.radius, 0)) : null,
+        // Radius (the tightest, with a ramp), measured live like line lengths.
+        label: sgeo ? ('R ' + RP.constructionLabel(0, 0, sgeo.radius, 0)) : null,
         group: sm.group != null ? sm.group : null,
         name: sm.label || null,
         visible: sm.visible !== false && RP.groupVisible(sm.group)
@@ -379,7 +358,6 @@ RP.rebuildLines = function() {
     });
   }
   RP.lines = out;
-  RP.arcs = arcsOut;
   RP.smooths = smoothsOut;
   RP.points = ptsOut;
   return out;
@@ -408,89 +386,84 @@ RP.addConstructionPoint = function(x, y, opts) {
   return { point: p, constraints: added };
 };
 
-// Create a construction arc. The centre is a real sketch point, so it can
-// be dragged and constrained like anything else — which is what makes an
-// arc adjustable without a bespoke "bulge handle".
-RP.addConstructionArc = function(x1, y1, x2, y2, opts) {
-  opts = opts || {};
-  var sk = RP.ensureSketch();
-  var dx = x2 - x1, dy = y2 - y1;
-  var L = Math.hypot(dx, dy);
-  if (L < 1e-6) return null;
-
-  // Default bulge: centre offset perpendicular from the chord midpoint.
-  var sag = (opts.sagitta != null) ? opts.sagitta : Math.max(6, L * 0.2);
-  var geom = RP.computeArcGeom(x1, y1, x2, y2, sag);
-  if (!geom) return null;
-
-  var p1 = RP.Sketch.addPoint(sk, x1, y1);
-  var p2 = RP.Sketch.addPoint(sk, x2, y2);
-  var pc = RP.Sketch.addPoint(sk, geom.cx, geom.cy);
-  var arc = RP.Sketch.addArc(sk, pc.id, p1.id, p2.id, geom.sweepRad > 0);
-  RP.constructionMeta[arc.id] = { label: opts.name || null, visible: true, group: RP.currentGroup().id };
-
-  var added = [];
-  added = added.concat(RP.autoConstrainPoint(p1.id, opts.startSnap));
-  added = added.concat(RP.autoConstrainPoint(p2.id, opts.endSnap));
-  var res = RP.solveSketch();
-  if (res && res.status === 'conflict' && added.length) {
-    for (var i = 0; i < added.length; i++) RP.Sketch.removeConstraint(sk, added[i].id);
-    RP.solveSketch();
-    added = [];
-  }
-
-  // Tangency comes last, and only where the endpoint actually landed on a
-  // straight — it is judged on its own so a rejected tangent cannot take
-  // the coincident that joined the ends down with it.
-  var tangents = [];
-  var t1 = RP.autoConstrainTangent(arc, p1.id, opts.startSnap);
-  if (t1) tangents.push(t1);
-  var t2 = RP.autoConstrainTangent(arc, p2.id, opts.endSnap);
-  if (t2) tangents.push(t2);
-  RP.solveSketch();
-
-  return { arc: arc, p1: p1, p2: p2, center: pc,
-           constraints: added, tangents: tangents };
-};
-
-// Create a construction smooth corner (js/sketch/smooth.js), drawn by its
-// two ends like a line. The vertex - where its end tangents meet - is a
-// real sketch point you can drag or constrain:
-//   - both ends snapped onto the ends of single lines: the vertex goes where
-//     those lines cross, and each line is made tangent (vertex on line), so
-//     drawing between two lines rounds off their corner;
-//   - otherwise a 90 degree corner to start with (vertex to the left of the
-//     drawn chord, or wherever opts.vertex says).
+// Create a construction curve (arc or smooth corner, js/sketch/smooth.js),
+// drawn by its two ends like a line. Its corner points - where its tangents
+// meet - are real sketch points you can drag or constrain:
+//   - both ends snapped onto the ends of single lines: it joins them
+//     smoothly - one corner point where the lines cross, or two (the U-turn
+//     and anything else past 180 degrees) - and each line is made tangent
+//     (its corner point on the line);
+//   - otherwise a 90 degree arc to start with (corner point to the left of
+//     the drawn chord, or wherever opts.vertex says).
+// opts.ramp: its shape (default 0, an arc).
 RP.addConstructionSmooth = function(x1, y1, x2, y2, opts) {
   opts = opts || {};
   var sk = RP.ensureSketch();
   var dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy);
   if (L < 1e-6) return null;
+  var ramp = opts.ramp == null ? RP.Sketch.SMOOTH_DEFAULT_RAMP : opts.ramp;
 
   function lineAt(snap) {
     if (!snap || snap.kind !== 'endpoint' || snap.pointId == null) return null;
     var ls = RP.entitiesEndingAt(sk, snap.pointId, 'line');
     return ls.length === 1 ? ls[0] : null;
   }
+  // A line's heading running INTO its end at `at` (or out of it, out = true)
+  function headingAt(line, at, out) {
+    var find = RP.Sketch.coincidenceClusters(sk);
+    var nearId = find(line.p1) === find(at) ? line.p1 : line.p2;
+    var farP = sk.entities[nearId === line.p1 ? line.p2 : line.p1], nearP = sk.entities[nearId];
+    var h = Math.atan2(nearP.y - farP.y, nearP.x - farP.x);
+    return out ? h + Math.PI : h;
+  }
   var la = lineAt(opts.startSnap), lb = lineAt(opts.endSnap);
-  var vx = null, vy = null;
-  if (opts.vertex) { vx = opts.vertex.x; vy = opts.vertex.y; }
-  if (vx == null && la && lb) {
-    var a1 = sk.entities[la.p1], a2 = sk.entities[la.p2], b1 = sk.entities[lb.p1], b2 = sk.entities[lb.p2];
-    var r = { x: a2.x - a1.x, y: a2.y - a1.y }, q = { x: b2.x - b1.x, y: b2.y - b1.y };
-    var den = r.x * q.y - r.y * q.x;
-    if (Math.abs(den) > 1e-9) {
-      var t = ((b1.x - a1.x) * q.y - (b1.y - a1.y) * q.x) / den;
-      vx = a1.x + t * r.x; vy = a1.y + t * r.y;
+  var corners = null;    // [{x, y}] one or two
+  if (opts.vertex) corners = [opts.vertex];
+  if (!corners && la && lb) corners = joinCorners(headingAt(la, opts.startSnap.pointId),
+                                                  headingAt(lb, opts.endSnap.pointId, true));
+  // One end on a line: start (or end) along it, the corner point where the
+  // legs come out equal - so the line already drawn need not move.
+  if (!corners && (la || lb)) {
+    var h = la ? headingAt(la, opts.startSnap.pointId) : headingAt(lb, opts.endSnap.pointId, true);
+    var ux = Math.cos(h), uy = Math.sin(h), along = ux * dx + uy * dy;
+    if (along > 1e-6) {
+      var t = L * L / (2 * along);
+      var v = la ? { x: x1 + t * ux, y: y1 + t * uy } : { x: x2 - t * ux, y: y2 - t * uy };
+      if (RP.Sketch.smoothShapeOf([x1, y1, v.x, v.y, x2, y2], ramp)) corners = [v];
     }
   }
-  if (vx == null) {           // 90 degree corner over the chord
-    vx = (x1 + x2) / 2 - dy / 2; vy = (y1 + y2) / 2 + dx / 2;
+  if (!corners) corners = [{ x: (x1 + x2) / 2 - dy / 2, y: (y1 + y2) / 2 + dx / 2 }];
+
+  // Corner points for a curve from (x1, y1) heading hA to (x2, y2) heading
+  // hB: where the tangents cross if that makes a curve under 180 degrees,
+  // else two corner points for the long way round.
+  function joinCorners(hA, hB) {
+    var ux = Math.cos(hA), uy = Math.sin(hA), wx = Math.cos(hB), wy = Math.sin(hB);
+    var den = ux * wy - uy * wx;
+    if (Math.abs(den) > 1e-6) {
+      // v = start + t u = end + sB w: ahead of the start, behind the end
+      var t = (dx * wy - dy * wx) / den, sB = (dx * uy - dy * ux) / den;
+      var v = { x: x1 + t * ux, y: y1 + t * uy };
+      if (t > 1e-6 && sB < -1e-6 &&
+          RP.Sketch.smoothShapeOf([x1, y1, v.x, v.y, x2, y2], ramp)) return [v];
+    }
+    // The long way: turn towards the side the far end is on
+    var side = (ux * dy - uy * dx) >= 0 ? 1 : -1;
+    var sweep = hB - hA;
+    while (sweep > Math.PI) sweep -= 2 * Math.PI;
+    while (sweep <= -Math.PI) sweep += 2 * Math.PI;
+    if ((sweep >= 0 ? 1 : -1) !== side) sweep += side * 2 * Math.PI;
+    if (Math.abs(sweep) >= 2 * Math.PI - 1e-3) return null;
+    var R = L / (2 * Math.max(Math.abs(Math.sin(sweep / 2)), 0.05));
+    var ctl = RP.Sketch.smoothControls({ x: x1, y: y1 }, hA, sweep, R, ramp, true);
+    return [ctl.vertex, ctl.vertex2];
   }
+
   var p1 = RP.Sketch.addPoint(sk, x1, y1);
-  var pv = RP.Sketch.addPoint(sk, vx, vy);
+  var pv = RP.Sketch.addPoint(sk, corners[0].x, corners[0].y);
+  var pv2 = corners[1] ? RP.Sketch.addPoint(sk, corners[1].x, corners[1].y) : null;
   var p2 = RP.Sketch.addPoint(sk, x2, y2);
-  var sm = RP.Sketch.addSmooth(sk, p1.id, pv.id, p2.id, opts.ramp);
+  var sm = RP.Sketch.addSmooth(sk, p1.id, pv.id, p2.id, ramp, pv2 ? pv2.id : null);
   RP.constructionMeta[sm.id] = { label: opts.name || null, visible: true, group: RP.currentGroup().id };
 
   var added = [];
@@ -502,24 +475,84 @@ RP.addConstructionSmooth = function(x1, y1, x2, y2, opts) {
     RP.solveSketch();
     added = [];
   }
-  // Tangency: the line an end joins passes through the vertex. Judged on
-  // its own, after the joins, so a rejected tangent can't take them down.
+  // Tangency at each end that joins a line (smooth_tangent_at: oriented,
+  // so the line can't fold back over the curve). Judged on its own, after
+  // the joins, so a rejected tangent can't take them down.
   var tangents = [];
-  [la, lb].forEach(function(line) {
+  [[la, p1], [lb, p2]].forEach(function(pair) {
+    var line = pair[0];
     if (!RP.autoConstrain || !line) return;
     try {
-      var c = RP.Sketch.addConstraint(sk, 'point_on_line', [pv.id, line.id]);
+      var c = RP.Sketch.addConstraint(sk, 'smooth_tangent_at', [line.id, sm.id, pair[1].id]);
       var r2 = RP.Sketch.solve(sk);
       if (r2.status === 'conflict' || r2.status === 'redundant') RP.Sketch.removeConstraint(sk, c.id);
       else tangents.push(c);
     } catch (err) { /* never fatal */ }
   });
   RP.solveSketch();
-  return { smooth: sm, p1: p1, vertex: pv, p2: p2, constraints: added, tangents: tangents };
+  return { smooth: sm, p1: p1, vertex: pv, vertex2: pv2, p2: p2, constraints: added, tangents: tangents };
 };
 
-// Change a smooth corner's ramp (0..1): its shape between the same three
-// points. The caller pushes history.
+// Split a one-corner-point curve where its heading has turned half way:
+// the same curve, now with two corner points (so it can be dragged past
+// 180 degrees, and its apex tangent constrained). Constraints that held the
+// corner point on the END tangent line move to the new second corner point.
+// The caller pushes history. -> true when split.
+RP.splitCurve = function(entityId) {
+  var sk = RP.ensureSketch();
+  var e = sk.entities[entityId];
+  if (!e || e.type !== 'smooth' || e.vertex2 != null) return false;
+  var g = RP.Sketch.smoothGeometry(sk, e);
+  if (!g) return false;
+  var ctl = RP.Sketch.smoothControls(g.start, g.h0, g.sweep, g.radius, g.ramp, true);
+  var v = sk.entities[e.vertex];
+  var v2 = RP.Sketch.addPoint(sk, ctl.vertex2.x, ctl.vertex2.y);
+  var h0 = g.h0, h1 = g.h0 + g.sweep;
+  function off(line, h) {   // how far a line's direction is from heading h (mod 180)
+    var a = sk.entities[line.p1], b = sk.entities[line.p2];
+    var d = Math.atan2(b.y - a.y, b.x - a.x) - h;
+    return Math.abs(Math.sin(d));
+  }
+  RP.Sketch.constraintsOn(sk, e.vertex).forEach(function(c) {
+    if (c.type !== 'point_on_line') return;
+    var line = sk.entities[c.refs[1]];
+    if (line && off(line, h1) < off(line, h0)) c.refs[0] = v2.id;
+  });
+  v.x = ctl.vertex.x; v.y = ctl.vertex.y;
+  e.vertex2 = v2.id;
+  RP.solveSketch();
+  return true;
+};
+
+// The reverse: back to one corner point, where the start and end tangents
+// cross. Only for turns under JOIN_BELOW. Constraints on the second corner
+// point move to the one that is left (duplicates are dropped).
+RP.CURVE_JOIN_BELOW = 170 * Math.PI / 180;
+RP.joinCurve = function(entityId) {
+  var sk = RP.ensureSketch();
+  var e = sk.entities[entityId];
+  if (!e || e.type !== 'smooth' || e.vertex2 == null) return false;
+  var g = RP.Sketch.smoothGeometry(sk, e);
+  if (!g || Math.abs(g.sweep) >= RP.CURVE_JOIN_BELOW) return false;
+  var ctl = RP.Sketch.smoothControls(g.start, g.h0, g.sweep, g.radius, g.ramp, false);
+  var v = sk.entities[e.vertex], v2id = e.vertex2;
+  var seen = {};
+  RP.Sketch.constraintsOn(sk, e.vertex).forEach(function(c) { seen[c.type + ':' + c.refs.join(',')] = true; });
+  RP.Sketch.constraintsOn(sk, v2id).forEach(function(c) {
+    var refs = c.refs.map(function(r) { return r === v2id ? e.vertex : r; });
+    var key = c.type + ':' + refs.join(',');
+    if (seen[key] || refs[0] === refs[1]) { RP.Sketch.removeConstraint(sk, c.id); return; }
+    seen[key] = true;
+    c.refs = refs;
+  });
+  delete e.vertex2;
+  v.x = ctl.vertex.x; v.y = ctl.vertex.y;
+  if (!RP.sketchPointInUse(sk, v2id)) RP.Sketch.removeEntity(sk, v2id);
+  RP.solveSketch();
+  return true;
+};
+
+// Change a curve's ramp (0..1): its shape between the same points. The caller pushes history.
 RP.setSmoothRamp = function(entityId, ramp) {
   var sk = RP.ensureSketch();
   var e = sk.entities[entityId];
@@ -564,8 +597,8 @@ RP.autoConstrainPoint = function(pointId, snap) {
   return added;
 };
 
-// Entities that END at the same place as this point (an arc's centre does
-// not count — the centre is a control handle, not somewhere the curve
+// Entities that END at the same place as this point (a curve's corner
+// points do not count — they are control handles, not somewhere the curve
 // reaches).
 //
 // Compared through the coincidence union-find, not by point id: two lines
@@ -584,60 +617,32 @@ RP.entitiesEndingAt = function(sk, pointId, type) {
   return out;
 };
 
-// A curve meeting a straight at a shared endpoint almost always wants to
-// be TANGENT there — that is what makes the robot's path continuous
-// instead of kinking, and it is the whole reason to draw an arc between
-// two legs. So offer it the same way snap offers coincident.
+// A straight drawn away from where a curve ends almost always wants to be
+// TANGENT there — that is what makes the robot's path continuous instead
+// of kinking. So offer it the same way snap offers coincident:
+// smooth_tangent_at (js/sketch/smooth.js), which puts the curve's corner
+// point next to that end on the line and keeps the line from folding back.
 //
-// Stated as `tangent_at`, at the shared end — FreeCAD's endpoint
-// tangency: the angle between the line's direction and the arc at the
-// join, locked to 0 or π when made, so the line can never fold back over
-// the arc. See the constraint's own comment.
+// Only applied when exactly one curve ends at the point: at a corner where
+// more meet there is no way to guess which was meant.
 //
-// Only applied when exactly one candidate ends at the point: at a corner
-// where two lines already meet, a second tangent would over-constrain and
-// there is no way to guess which line was meant.
-// Rotate a freshly-drawn line about the arc end it joins, so it starts out
-// exactly tangent, WITHOUT changing the length the user drew.
-//
-// tangent_at constrains an ANGLE, which says nothing about how long the
-// line is. So when the line is drawn far from tangent, the solver fixes
-// the angle by walking the far end sideways — and swinging a line by
-// translating one end changes its length as a side effect. On a mat-sized
-// sketch that turned a 200px line into several thousand, or collapsed it
-// towards zero, where it has no direction left to be tangent with.
-// (RP.Sketch.solve now also catches a collapse after the fact — see its
-// guard — but starting on the answer is cheaper than recovering.)
-//
-// Rotating about the shared end instead sets the angle exactly and leaves
-// the length alone, so the solver starts on the answer rather than walking
-// to it. Purely a starting guess: the constraint still goes on afterwards
-// and the solver still has the last word.
-RP.seedTangentLine = function(sk, lineId, arcId, atPoint) {
-  var line = sk.entities[lineId], arc = sk.entities[arcId];
-  var p = sk.entities[atPoint];
-  if (!line || !arc || !p) return false;
-  var cen = sk.entities[arc.center];
-  if (!cen) return false;
-
-  // The line's own far end — its near end is a separate point coincident
-  // with the arc's, so compare through the coincidence clusters.
+// The line is swung onto the tangent first, about the shared end, keeping
+// the length the user drew: tangency says nothing about length, so left to
+// itself the solver would reach it by walking the far end sideways, which
+// stretches or collapses the line as a side effect. Purely a starting
+// guess: the constraint still goes on and the solver has the last word.
+RP.seedTangentLine = function(sk, lineId, atPoint, cornerId) {
+  var line = sk.entities[lineId], p = sk.entities[atPoint], v = sk.entities[cornerId];
+  if (!line || !p || !v) return false;
   var find = RP.Sketch.coincidenceClusters(sk);
   var key = find(atPoint);
   var farId = (find(line.p1) === key) ? line.p2 : (find(line.p2) === key ? line.p1 : null);
   if (farId == null) return false;
   var q = sk.entities[farId];
-  if (!q) return false;
-
-  var wx = p.x - cen.x, wy = p.y - cen.y;
-  var wl = Math.hypot(wx, wy);
-  if (wl < 1e-9) return false;               // degenerate arc, nothing to be tangent to
-  var tx = -wy / wl, ty = wx / wl;           // unit tangent at p
-
-  var vx = q.x - p.x, vy = q.y - p.y;
-  var L = Math.hypot(vx, vy);
-  if (L < 1e-9) return false;                // already collapsed; no direction to preserve
-
+  var tx = p.x - v.x, ty = p.y - v.y, tl = Math.hypot(tx, ty);
+  var vx = q.x - p.x, vy = q.y - p.y, L = Math.hypot(vx, vy);
+  if (tl < 1e-9 || L < 1e-9) return false;
+  tx /= tl; ty /= tl;
   // Keep the far end on the side the user drew it, so the line swings the
   // short way round rather than flipping end-for-end.
   var s = (vx * tx + vy * ty) < 0 ? -1 : 1;
@@ -692,64 +697,35 @@ RP.robotExtentsMm = function() {
   };
 };
 
-RP.autoConstrainTangent = function(newEntity, pointId, snap) {
+RP.autoConstrainTangent = function(line, pointId, snap) {
   if (!RP.autoConstrain || !snap || snap.kind !== 'endpoint' || snap.pointId == null) return null;
-  if (!newEntity) return null;
+  if (!line || line.type !== 'line') return null;
   var sk = RP.ensureSketch();
-  var lineId = null, arcId = null, atPoint = null;
-
-  if (newEntity.type === 'arc') {
-    var lines = RP.entitiesEndingAt(sk, snap.pointId, 'line');
-    if (lines.length !== 1) return null;
-    lineId = lines[0].id;
-    arcId = newEntity.id;
-    atPoint = pointId;                 // the ARC end being joined
-  } else if (newEntity.type === 'line') {
-    var arcs = RP.entitiesEndingAt(sk, snap.pointId, 'arc');
-    if (arcs.length !== 1) return null;
-    lineId = newEntity.id;
-    arcId = arcs[0].id;
-    atPoint = snap.pointId;            // the arc's end, which we snapped to
-  } else {
-    return null;
-  }
-
-  // tangent_at needs the arc's OWN endpoint; a coincident partner will
-  // not do, because the residual measures the radius vector from the
-  // centre to that exact point.
-  var arcEnt = sk.entities[arcId];
-  if (!arcEnt || (atPoint !== arcEnt.p1 && atPoint !== arcEnt.p2)) return null;
-
-  // Which entity was already there — the new one should be the one that
-  // moves to satisfy the guess.
-  var existingId = (newEntity.type === 'arc') ? lineId : arcId;
+  var curves = RP.entitiesEndingAt(sk, snap.pointId, 'smooth');
+  if (curves.length !== 1) return null;
+  var cv = curves[0];
+  var find = RP.Sketch.coincidenceClusters(sk);
+  var atStart = find(cv.p1) === find(snap.pointId);
+  var corner = atStart ? cv.vertex : (cv.vertex2 != null ? cv.vertex2 : cv.vertex);
+  var end = atStart ? cv.p1 : cv.p2;
 
   try {
     var before = RP.Sketch.solve(sk);
-    // Swing the new line onto the tangent BEFORE constraining it, keeping
-    // the length the user drew. See RP.seedTangentLine — without this the
-    // solver reaches tangency by walking the far end sideways, which
-    // changes the line's length as a side effect and can run it to
-    // thousands of pixels or collapse it to nothing.
-    if (newEntity.type === 'line') RP.seedTangentLine(sk, lineId, arcId, atPoint);
-    var c = RP.Sketch.addConstraint(sk, 'tangent_at', [lineId, arcId, atPoint]);
+    RP.seedTangentLine(sk, line.id, end, corner);
+    var c = RP.Sketch.addConstraint(sk, 'smooth_tangent_at', [line.id, cv.id, end]);
 
-    // Solve once with the pre-existing geometry pinned. Without this the
-    // solver is free to satisfy tangency by swinging the line the user
-    // already drew, which is alarming: you draw a horizontal line, add an
-    // arc, and the line tilts. Pinning steers it to the solution that
-    // moves the NEW arc instead. The pins come straight back off; the
-    // configuration it lands on already satisfies everything, so the
-    // unpinned solve that follows has nothing left to do.
+    // Solve once with the curve pinned. Without this the solver is free to
+    // satisfy tangency by reshaping the curve the user already drew, which
+    // is alarming. Pinning steers it to the solution that moves the NEW
+    // line instead. The pins come straight back off; the configuration it
+    // lands on already satisfies everything.
     var pins = [];
-    var ends = RP.Sketch.pointsOf(sk, existingId) || [];
-    for (var i = 0; i < ends.length; i++) {
-      try { pins.push(RP.Sketch.addConstraint(sk, 'fix', [ends[i]])); } catch (e2) { /* skip */ }
+    var pts = RP.Sketch.pointsOf(sk, cv.id) || [];
+    for (var i = 0; i < pts.length; i++) {
+      try { pins.push(RP.Sketch.addConstraint(sk, 'fix', [pts[i]])); } catch (e2) { /* skip */ }
     }
     var pinned = pins.length ? RP.Sketch.solve(sk) : null;
     for (var j = 0; j < pins.length; j++) RP.Sketch.removeConstraint(sk, pins[j].id);
-    // If pinning made it unsolvable, the existing geometry genuinely has
-    // to move — let it, rather than dropping a tangent that is fine.
     if (pinned && (pinned.status === 'conflict' || !pinned.ok)) RP.Sketch.solve(sk);
 
     var after = RP.Sketch.solve(sk);
@@ -811,8 +787,8 @@ RP.addConstructionLine = function(x1, y1, x2, y2, opts) {
     added = [];
   }
 
-  // The mirror of the arc case: a straight drawn away from where an arc
-  // ends should leave that join smooth too.
+  // A straight drawn away from where a curve ends should leave that join
+  // smooth too.
   var lineTangents = [];
   var lt1 = RP.autoConstrainTangent(line, a.id, opts.startSnap);
   if (lt1) lineTangents.push(lt1);
@@ -854,7 +830,7 @@ RP.removeConstructionLine = function(lineId) {
     if (RP.render) RP.render();
     return;
   }
-  // pointsOf covers arcs too, whose centre would otherwise be orphaned.
+  // pointsOf covers curves too, whose corner points would otherwise be orphaned.
   var ends = RP.Sketch.pointsOf(sk, lineId);
 
   RP.pushHistory('Delete construction geometry');
@@ -933,11 +909,6 @@ RP.obstacleSegments = function() {
     if (e.type === 'line') {
       var a = sk.entities[e.p1], b = sk.entities[e.p2];
       if (a && b) segs.push({ id: e.id, x1: a.x, y1: a.y, x2: b.x, y2: b.y });
-    } else if (e.type === 'arc') {
-      var ap = RP.Sketch.arcPoints(sk, e, 32);
-      for (var j = 0; j < ap.length - 1; j++) {
-        segs.push({ id: e.id, x1: ap[j].x, y1: ap[j].y, x2: ap[j + 1].x, y2: ap[j + 1].y });
-      }
     } else if (e.type === 'smooth') {
       var sp = RP.Sketch.smoothPoints(sk, e, 32);
       for (var k = 0; k < sp.length - 1; k++) {
@@ -1013,7 +984,7 @@ RP.robotFrame = function() {
 // centre, +x forward. This is what the simulator sweeps along the route,
 // so it is expressed once here and never recomputed per pose.
 //
-// Every visible line and arc in the robot document contributes, EXCEPT
+// Every visible line and curve in the robot document contributes, EXCEPT
 // the drive axis itself — that is an annotation of the frame, not part of
 // the body, and including it would put a phantom edge down the robot's
 // centreline.
@@ -1038,8 +1009,8 @@ RP.robotFootprint = function() {
     if (e.type === 'line') {
       var a = sk.entities[e.p1], b = sk.entities[e.p2];
       if (a && b) { push(a.x, a.y); push(b.x, b.y); }
-    } else if (e.type === 'arc') {
-      var ap = RP.Sketch.arcPoints(sk, e, 24);
+    } else if (e.type === 'smooth') {
+      var ap = RP.Sketch.smoothPoints(sk, e, 24);
       for (var j = 0; j < ap.length; j++) push(ap[j].x, ap[j].y);
     }
   }
@@ -1101,20 +1072,6 @@ RP.createFieldBoundary = function(opts) {
   for (var j = 0; j < 4; j++) RP.Sketch.addConstraint(sk, 'fix', [corners[j].id]);
   RP.solveSketch();
   return lines;
-};
-
-// Two endpoints on a circle bound TWO arcs; `ccw` says which one is meant.
-// That is a discrete topological choice, not a solvable parameter — with
-// the centre and both endpoints constrained, the solver cannot move the
-// arc to the other side no matter what you drag. Flipping it has to be an
-// explicit action.
-RP.flipArc = function(arcId) {
-  var sk = RP.ensureSketch();
-  var arc = RP.Sketch.get(sk, arcId);
-  if (!arc || arc.type !== 'arc') return false;
-  arc.ccw = !arc.ccw;
-  RP.solveSketch();
-  return true;
 };
 
 // Nearest field wall to a point, used when an element becomes wall_align
@@ -1188,6 +1145,7 @@ RP._docFromData = function(data) {
     sk.constraints = JSON.parse(JSON.stringify(data.sketch.constraints || {}));
     sk.nextEntityId = data.sketch.nextEntityId || 1;
     sk.nextConstraintId = data.sketch.nextConstraintId || 1;
+    RP.Sketch.convertArcs(sk);         // old arcs -> curves
   }
   var groups = JSON.parse(JSON.stringify((data && data.groups) || []));
   var nextG = (data && data.nextGroupId) || 1;
@@ -1265,6 +1223,7 @@ RP.deserializeSketch = function(data) {
     sk.constraints = JSON.parse(JSON.stringify(data.constraints || {}));
     sk.nextEntityId = data.nextEntityId || 1;
     sk.nextConstraintId = data.nextConstraintId || 1;
+    RP.Sketch.convertArcs(sk);         // old arcs -> curves
   }
   RP.sketch = sk;
   return sk;

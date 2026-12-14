@@ -95,10 +95,8 @@ RP.makeMoveAction = function(entityId, entType, opts) {
     id: RP.nextActionId++,
     type: RP.ACTION_MOVE,
     entityId: entityId,
-    // An arc entity can only be driven as an arc, a smooth corner as a
-    // smooth corner; a line as neither.
-    move: opts.move || (entType === 'arc' ? RP.MOVE_ARC
-                      : (entType === 'smooth' ? RP.MOVE_SMOOTH : RP.MOVE_FORWARD)),
+    // A curve can only be driven as a curve; a line as anything else.
+    move: opts.move || (entType === 'smooth' ? RP.MOVE_SMOOTH : RP.MOVE_FORWARD),
     flip: !!opts.flip,
     reverse: !!opts.reverse,
     // Built in rather than a parameter: it changes the distance the

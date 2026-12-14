@@ -51,7 +51,7 @@ RP.formatDeg = function(deg) {
 // Steps:
 //   { kind: 'turn',          deg, style }
 //   { kind: 'forward',       mm, offsetMm, reverse }
-//   { kind: 'arc',           angle, radiusMm, mm }
+//   { kind: 'smooth',        angle, radiusMm, ramp, mm, reverse }   (curves)
 //   { kind: 'wall_align',    reverse, expectedDistanceMm }
 //   { kind: 'teleport',      fromX, fromY, toX, toY, heading, name }
 //   { kind: 'linetrace',     mm, offsetMm, reverse }
@@ -157,7 +157,8 @@ RP.computeSteps = function(route) {
         name: el.teleportName || ('teleport_' + el.id)
       });
     } else if (it.smooth) {
-      // A smooth corner: everything comes straight off the drawn entity.
+      // A curve (arc or smooth corner): everything comes straight off the
+      // drawn entity.
       steps.push({
         kind: 'smooth',
         angle: it.smooth.sweepDeg,               // chassis turn, clockwise-positive
@@ -165,16 +166,6 @@ RP.computeSteps = function(route) {
         ramp: it.smooth.ramp,
         mm: it.smooth.lengthPx / ppm,
         reverse: !it.smooth.noseFirst
-      });
-    } else if (it.arc) {
-      var dCw = it.arc.sweepDeg;                 // chassis turn, clockwise-positive
-      var Rmm = it.arc.radiusPx / ppm;
-      var nose = it.arc.noseFirst;
-      steps.push({
-        kind: 'arc',
-        angle: nose ? Math.abs(dCw) : -Math.abs(dCw),
-        radiusMm: (nose ? 1 : -1) * (dCw >= 0 ? 1 : -1) * Rmm,
-        mm: Rmm * Math.abs(dCw) * Math.PI / 180
       });
     } else {
       var legMm = RP.dist(it.a.x, it.a.y, it.b.x, it.b.y) / ppm;
@@ -248,10 +239,6 @@ RP.renderStep = function(st, len, num) {
   if (key === 'turn') {
     variant = RP.TURN_STYLE_VARIANTS[st.style || RP.DEFAULT_TURN_STYLE] || null;
     b.angle = num(st.deg);
-  } else if (key === 'arc') {
-    b.angle = num(st.angle);
-    b.radius = len(st.radiusMm);
-    b.distance = len(st.mm);
   } else if (key === 'smooth') {
     b.angle = num(st.angle);
     b.radius = len(st.radiusMm);
@@ -311,7 +298,7 @@ RP.generateCode = function(route) {
 
   var totalMm = 0;
   for (var i = 0; i < steps.length; i++) {
-    if (steps[i].kind === 'forward' || steps[i].kind === 'linetrace' || steps[i].kind === 'arc' ||
+    if (steps[i].kind === 'forward' || steps[i].kind === 'linetrace' ||
         steps[i].kind === 'smooth') totalMm += steps[i].mm;
   }
   lines_out.push(cp + ' Total distance: ' + len(totalMm) + ' ' + unit);

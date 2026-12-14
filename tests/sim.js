@@ -270,12 +270,12 @@ check('a hidden obstacle stops colliding', () => {
     'hidden geometry has no presence, same as everywhere else');
 });
 
-check('an obstacle arc is flattened and still collides', () => {
+check('an obstacle curve is flattened and still collides', () => {
   const RP = fresh();
   drawRobot(RP);
   const { route } = straightRoute(RP);
-  const arc = RP.addConstructionArc(700, 400, 700, 600, { sagitta: 60 });
-  RP.setGeometryRole(arc.arc.id, RP.OBSTACLE_ROLE);
+  const arc = RP.addConstructionSmooth(700, 400, 700, 600, {});
+  RP.setGeometryRole(arc.smooth.id, RP.OBSTACLE_ROLE);
   const res = RP.simCollisions(route);
   assert(res.ok, 'sim failed: ' + res.reason);
   assert(res.hits.length >= 1, 'a curved obstacle across the path should be hit');

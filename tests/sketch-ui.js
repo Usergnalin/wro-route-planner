@@ -395,12 +395,13 @@ function fakeCtx() {
 }
 
 // ---- equal, from the palette -----------------------------------------
-check('equal accepts two lines or two arcs, and nothing else', () => {
+check('equal accepts two lines or two curves, and nothing else', () => {
   const RP = fresh();
   const a = RP.addConstructionLine(0, 0, 100, 0);
   const b = RP.addConstructionLine(0, 60, 40, 60);
-  const arc1 = RP.addConstructionArc(300, 0, 400, 60, {});
-  const arc2 = RP.addConstructionArc(300, 200, 360, 240, {});
+  const arc1 = RP.addConstructionSmooth(300, 0, 400, 60, {});
+  const arc2 = RP.addConstructionSmooth(300, 200, 360, 240, {});
+  arc1.arc = arc1.smooth; arc2.arc = arc2.smooth;
   RP.setTool('constrain');
 
   const sel = (...ids) => { RP.sketchSelection = ids; };
@@ -409,10 +410,10 @@ check('equal accepts two lines or two arcs, and nothing else', () => {
   assert(RP.canApplyConstraint('equal'), 'two lines should be accepted');
 
   sel(arc1.arc.id, arc2.arc.id);
-  assert(RP.canApplyConstraint('equal'), 'two arcs should be accepted');
+  assert(RP.canApplyConstraint('equal'), 'two curves should be accepted');
 
   sel(a.line.id, arc1.arc.id);
-  assert(!RP.canApplyConstraint('equal'), 'a line and an arc must be refused');
+  assert(!RP.canApplyConstraint('equal'), 'a line and a curve must be refused');
 
   sel(a.line.id);
   assert(!RP.canApplyConstraint('equal'), 'one line is not a pair');
@@ -460,7 +461,7 @@ check('equal has a real badge and a list icon, not a question mark', () => {
 });
 
 // ---- merged (FreeCAD-style) constraint heads -------------------------
-check('coincident dispatches on the selection: 2 points, point+line, point+arc', () => {
+check('coincident dispatches on the selection: 2 points, point+line, point+curve', () => {
   const RP = fresh();
   const { a, b } = twoLines(RP);
 
@@ -472,13 +473,13 @@ check('coincident dispatches on the selection: 2 points, point+line, point+arc',
   assert(RP.resolveConstraintType('coincident') === 'point_on_line',
     'a point and a line should become point_on_line');
 
-  const arc = RP.addConstructionArc(400, 400, 500, 400);
-  RP.sketchSelection = [a.line.p1, arc.arc.id];
-  assert(RP.resolveConstraintType('coincident') === 'point_on_arc',
-    'a point and an arc should become point_on_arc');
+  const arc = RP.addConstructionSmooth(400, 400, 500, 400);
+  RP.sketchSelection = [a.line.p1, arc.smooth.id];
+  assert(RP.resolveConstraintType('coincident') === 'point_on_smooth',
+    'a point and a curve should become point_on_smooth');
 });
 
-check('dimension dispatches on the selection: line, 2 points, point+line, arc, 2 lines', () => {
+check('dimension dispatches on the selection: line, 2 points, point+line, curve, 2 lines', () => {
   const RP = fresh();
   const { a, b } = twoLines(RP);
 
@@ -494,10 +495,10 @@ check('dimension dispatches on the selection: line, 2 points, point+line, arc, 2
   assert(RP.resolveConstraintType('distance') === 'point_line_distance',
     'a point and a line should become point_line_distance');
 
-  const arc = RP.addConstructionArc(400, 400, 500, 400);
-  RP.sketchSelection = [arc.arc.id];
-  assert(RP.resolveConstraintType('distance') === 'radius',
-    'an arc should become radius');
+  const arc = RP.addConstructionSmooth(400, 400, 500, 400);
+  RP.sketchSelection = [arc.smooth.id];
+  assert(RP.resolveConstraintType('distance') === 'smooth_radius',
+    'a curve should become its radius');
 
   RP.sketchSelection = [a.line.id, b.line.id];
   assert(RP.resolveConstraintType('distance') === 'angle',

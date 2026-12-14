@@ -1,5 +1,6 @@
 /* ========================================================================
-   smooth.js - Smooth corners: their own sketch entity (js/sketch/smooth.js).
+   smooth.js - Smooth corners: curves with a ramp (js/sketch/smooth.js).
+   Arcs (ramp 0) and two corner points: tests/curve.js.
 
      node tests/smooth.js
    ======================================================================== */
@@ -34,7 +35,7 @@ function filletScene(RP) {
   RP.Sketch.addConstraint(RP.sketch, 'horizontal', [A.line.id]);
   RP.Sketch.addConstraint(RP.sketch, 'vertical', [B.line.id]);
   const made = RP.addConstructionSmooth(300, 100, 400, 200,
-    { startSnap: endSnap(A.line.p2), endSnap: endSnap(B.line.p1) });
+    { startSnap: endSnap(A.line.p2), endSnap: endSnap(B.line.p1), ramp: 1 });
   return { A, B, made, sm: made.smooth };
 }
 
@@ -145,7 +146,7 @@ check('the constraint UI offers point-on and radius for smooth corners only', ()
   assert(RP.resolveConstraintType('coincident') === 'point_on_smooth', 'coincident -> point on smooth');
   RP.sketchSelection = [sm.id];
   assert(RP.resolveConstraintType('distance') === 'smooth_radius', 'dimension -> tightest radius');
-  assert(RP.constraintRefsFor('radius') === null, 'not an arc radius');
+  assert(RP.constraintRefsFor('distance') === null, 'not a length');
 });
 
 check('ramp is a property you can change; ramp 0 is constant radius', () => {
@@ -183,10 +184,9 @@ check('it saves and loads as itself', () => {
 });
 
 // ---- routes and code ------------------------------------------------------
-check('smooth corners and arcs are separate: each offers only its own move', () => {
+check('a curve offers only the curve move; a line never does', () => {
   const RP = fresh();
   assert(RP.movesForEntity('smooth').join() === 'smooth,teleport', RP.movesForEntity('smooth').join());
-  assert(RP.movesForEntity('arc').indexOf('smooth') < 0, 'arcs do not offer smooth');
   assert(RP.movesForEntity('line').indexOf('smooth') < 0, 'lines do not offer smooth');
 });
 

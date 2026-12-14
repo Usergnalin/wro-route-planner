@@ -2,11 +2,11 @@
    sketch.js - Geometry container: entities + constraints.
 
    This layer knows nothing about construction lines, routes, robots or
-   code generation. Its entire vocabulary is points, lines, arcs and the
+   code generation. Its entire vocabulary is points, lines, curves and the
    constraints between them. Higher layers tag entity ids with meaning.
 
-   Only POINTS carry parameters (x, y). Lines and arcs are pure topology
-   over point ids — that is what makes an arc endpoint constrainable
+   Only POINTS carry parameters (x, y). Lines and curves are pure topology
+   over point ids — that is what makes a curve endpoint constrainable
    against a line endpoint.
    ======================================================================== */
 var RP = window.RP || {};
@@ -57,32 +57,20 @@ RP.Sketch.addLine = function(sk, p1Id, p2Id) {
   return e;
 };
 
-// Arc as centre + two endpoints. Radius is derived, not stored, so there
-// is no redundant parameter; the equal-radius condition is contributed as
-// an internal equation (see entityDefs.arc).
-RP.Sketch.addArc = function(sk, centerId, p1Id, p2Id, ccw) {
-  if (!sk.entities[centerId] || !sk.entities[p1Id] || !sk.entities[p2Id]) {
-    throw new Error('addArc: unknown point');
-  }
-  var e = {
-    id: sk.nextEntityId++, type: 'arc',
-    center: centerId, p1: p1Id, p2: p2Id, ccw: !!ccw
-  };
-  sk.entities[e.id] = e;
-  return e;
-};
-
-// Smooth corner over three points: start, vertex (where its end tangents
-// meet) and end. See js/sketch/smooth.js. ramp is a fixed shape property.
-RP.Sketch.addSmooth = function(sk, p1Id, vertexId, p2Id, ramp) {
-  if (!sk.entities[p1Id] || !sk.entities[vertexId] || !sk.entities[p2Id]) {
+// Curve (arc or smooth corner, js/sketch/smooth.js) over its ends and one
+// or two corner points (where its tangents meet; vertex2Id null for one).
+// ramp is a fixed shape property: 0 = arc.
+RP.Sketch.addSmooth = function(sk, p1Id, vertexId, p2Id, ramp, vertex2Id) {
+  if (!sk.entities[p1Id] || !sk.entities[vertexId] || !sk.entities[p2Id] ||
+      (vertex2Id != null && !sk.entities[vertex2Id])) {
     throw new Error('addSmooth: unknown point');
   }
   var e = {
     id: sk.nextEntityId++, type: 'smooth',
     p1: p1Id, vertex: vertexId, p2: p2Id,
-    ramp: ramp == null ? 1 : Math.min(1, Math.max(0, Number(ramp)))
+    ramp: ramp == null ? RP.Sketch.SMOOTH_DEFAULT_RAMP : Math.min(1, Math.max(0, Number(ramp)))
   };
+  if (vertex2Id != null) e.vertex2 = vertex2Id;
   sk.entities[e.id] = e;
   return e;
 };
@@ -101,15 +89,13 @@ RP.Sketch.pointsOf = function(sk, entityId) {
   var e = sk.entities[entityId];
   if (!e) return [];
   if (e.type === 'line') return [e.p1, e.p2];
-  if (e.type === 'arc') return [e.center, e.p1, e.p2];
-  if (e.type === 'smooth') return [e.p1, e.vertex, e.p2];
+  if (e.type === 'smooth') return RP.Sketch.smoothDefPoints(e);
   return [];
 };
 
 RP.Sketch.referencesEntity = function(e, targetId) {
   if (e.type === 'line') return e.p1 === targetId || e.p2 === targetId;
-  if (e.type === 'arc') return e.center === targetId || e.p1 === targetId || e.p2 === targetId;
-  if (e.type === 'smooth') return e.p1 === targetId || e.vertex === targetId || e.p2 === targetId;
+  if (e.type === 'smooth') return RP.Sketch.smoothDefPoints(e).indexOf(targetId) >= 0;
   return false;
 };
 
@@ -217,42 +203,6 @@ RP.Sketch.makeAccess = function(sk, idx, params) {
     cy: function(pid) { var b = index[pid]; return b === undefined ? -1 : b + 1; },
     ent: function(eid) { return ents[eid]; }
   };
-};
-
-// Resolved arc geometry. `ccw` picks which of the two possible sweeps
-// between the endpoints is meant, matching the convention the old
-// sagitta-based geometry used (positive sweep = increasing angle).
-RP.Sketch.arcGeometry = function(sk, arc) {
-  if (!arc || arc.type !== 'arc') return null;
-  var c = sk.entities[arc.center], p1 = sk.entities[arc.p1], p2 = sk.entities[arc.p2];
-  if (!c || !p1 || !p2) return null;
-  var r = Math.hypot(p1.x - c.x, p1.y - c.y);
-  if (r < 1e-9) return null;
-  var a0 = Math.atan2(p1.y - c.y, p1.x - c.x);
-  var a1 = Math.atan2(p2.y - c.y, p2.x - c.x);
-  var TAU = Math.PI * 2;
-  var d = ((a1 - a0) % TAU + TAU) % TAU;   // (0, 2pi)
-  return {
-    cx: c.x, cy: c.y, radius: r,
-    a0: a0, a1: a1,
-    sweep: arc.ccw ? d : d - TAU
-  };
-};
-
-// Polyline along the arc, endpoints pinned exactly.
-RP.Sketch.arcPoints = function(sk, arc, steps) {
-  var g = RP.Sketch.arcGeometry(sk, arc);
-  if (!g) return [];
-  steps = Math.max(2, steps | 0);
-  var pts = [];
-  for (var i = 0; i <= steps; i++) {
-    var ang = g.a0 + g.sweep * (i / steps);
-    pts.push({ x: g.cx + g.radius * Math.cos(ang), y: g.cy + g.radius * Math.sin(ang) });
-  }
-  var p1 = sk.entities[arc.p1], p2 = sk.entities[arc.p2];
-  pts[0] = { x: p1.x, y: p1.y };
-  pts[pts.length - 1] = { x: p2.x, y: p2.y };
-  return pts;
 };
 
 // Union-find over `coincident` constraints: two points are "the same

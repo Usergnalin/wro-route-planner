@@ -190,11 +190,10 @@ RP.simPoseTrack = function(route, opts) {
       driveTo(it.a.x, it.a.y, el.id, 'move');
     }
 
-    if (it.arc || it.smooth) {
+    if (it.smooth) {
       // Sample the curve's own polyline so the swept body follows the real
       // curve rather than its chord, and carry the heading round with it.
-      var pts = it.smooth ? RP.Sketch.smoothPoints(RP.sketch, it.entity, 96)
-                          : RP.Sketch.arcPoints(RP.sketch, it.entity, 96);
+      var pts = RP.Sketch.smoothPoints(RP.sketch, it.entity, 96);
       if (el.flip) pts = pts.slice().reverse();
       var prev = { x: cur.x, y: cur.y };
       for (var q = 1; q < pts.length; q++) {

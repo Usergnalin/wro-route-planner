@@ -1,7 +1,7 @@
 /* ========================================================================
    params.js - Movement parameters and the templates that use them.
 
-   Each movement (forward, turn, arc, ...) owns a code template and its
+   Each movement (forward, turn, curve, ...) owns a code template and its
    own list of parameters. A template is STRICT: it is the user's own text
    with {placeholders} filled in, and nothing else is ever added or
    removed — no commas, no quoting, no guessing at the target language's
@@ -88,7 +88,7 @@ RP.isBuiltinOf = function(key, name) {
 // Which movement an action renders as — the key into RP.MOVEMENTS.
 // Teleports emit only comments, so they have none.
 RP.MOVE_TO_MOVEMENT = {
-  forward: 'forward', arc: 'arc', smooth: 'smooth', wall_align: 'wall_align',
+  forward: 'forward', smooth: 'smooth', wall_align: 'wall_align',
   linetrace_dist: 'linetrace', linetrace_junct: 'linetrace_junct'
 };
 RP.movementForAction = function(act) {
@@ -316,7 +316,6 @@ RP.normalizeAllActionParams = function() {
 var OLD_TEMPLATE_KEYS = {
   forward: { template: 'forwardTemplate' },
   turn: { template: 'turnTemplate', pivotLeft: 'turnPivotLeftTemplate', pivotRight: 'turnPivotRightTemplate' },
-  arc: { template: 'turnArcTemplate' },
   smooth: { template: 'smoothTemplate' },   // newer than flat configs: always the default
   wall_align: { template: 'wallAlignTemplate' },
   linetrace: { template: 'lineTraceDistTemplate' },
@@ -324,7 +323,7 @@ var OLD_TEMPLATE_KEYS = {
   checkpoint: { template: 'checkpointTemplate' }
 };
 var OLD_SPEED_KEYS = {
-  forward: 'defaultSpeedForward', turn: 'defaultSpeedTurn', arc: 'defaultSpeedArc',
+  forward: 'defaultSpeedForward', turn: 'defaultSpeedTurn', smooth: 'defaultSpeedArc',
   wall_align: 'defaultSpeedWallAlign', linetrace: 'defaultSpeedLineTraceDist',
   linetrace_junct: 'defaultSpeedLineTraceJunct'
 };

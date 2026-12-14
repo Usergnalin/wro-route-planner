@@ -108,7 +108,7 @@ const FIXTURES = [
     }
   },
   {
-    // Sagitta-based arc segment (existing SEG_MODE_ARC path).
+    // Sagitta-based arc segment from an old save: migrates to a curve.
     name: 'arc_segment',
     build(ctx) {
       const RP = reset(ctx);
@@ -116,7 +116,7 @@ const FIXTURES = [
       const a = node(RP, r, 200, 200);
       const b = node(RP, r, 600, 200);
       const c = node(RP, r, 900, 500);
-      seg(RP, r, a, b, { mode: RP.SEG_MODE_ARC, sagitta: 80 });
+      seg(RP, r, a, b, { mode: 'arc', sagitta: 80 });
       seg(RP, r, b, c);
       return r;
     }

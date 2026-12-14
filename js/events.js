@@ -152,12 +152,6 @@ RP.initEvents = function() {
         var dSqB = RP.pointToSegDistSq(pSel.x, pSel.y, lB.x1, lB.y1, lB.x2, lB.y2);
         if (dSqB < bodyDSq) { bodyDSq = dSqB; bodyId = lB.id; }
       }
-      for (var ab = 0; ab < RP.arcs.length; ab++) {
-        var arcB = RP.arcs[ab];
-        if (arcB.visible === false) continue;
-        var aDSqB = RP.arcHitDistSq(arcB.id, pSel.x, pSel.y);
-        if (aDSqB < bodyDSq) { bodyDSq = aDSqB; bodyId = arcB.id; }
-      }
       (RP.smooths || []).forEach(function(smB) {
         if (smB.visible === false) return;
         var sDSqB = RP.smoothHitDistSq(smB.id, pSel.x, pSel.y);
@@ -209,9 +203,9 @@ RP.initEvents = function() {
     }
 
     // ---- CONSTRUCTION MODE ----
-    // Arcs are drawn by their chord, exactly like a line; the centre is
-    // then a normal sketch point you can drag or constrain.
-    if (RP.activeTool === 'construction' || RP.activeTool === 'arc' || RP.activeTool === 'smooth') {
+    // Curves are drawn by their ends, exactly like a line; the corner point
+    // is then a normal sketch point you can drag or constrain.
+    if (RP.activeTool === 'construction' || RP.activeTool === 'smooth') {
       var p2 = RP.screenToImage(e.clientX, e.clientY);
       var sC = RP.computeSnap(p2.x, p2.y, { kind: 'point' });
       var startC = sC || p2;
@@ -252,7 +246,7 @@ RP.initEvents = function() {
       // rather than whatever was last touched there. Only for lines/arcs
       // and STANDALONE points — a line's own endpoint is not a row in
       // that list, so focusing it would select nothing visible.
-      if (hitCon.kind === 'line' || hitCon.kind === 'arc' || hitCon.kind === 'smooth') {
+      if (hitCon.kind === 'line' || hitCon.kind === 'smooth') {
         RP.focusGeometryInList(hitCon.id);
       } else if (hitCon.kind === 'point' &&
                  RP.points.some(function(pt) { return pt.id === hitCon.id; })) {
@@ -422,18 +416,14 @@ RP.initEvents = function() {
       var endPt = snapUp || pUp;
       var movedFar = RP.dist(RP.lineDrawStart.x, RP.lineDrawStart.y, endPt.x, endPt.y) > 2 / RP.scale;
 
-      if ((RP.activeTool === 'construction' || RP.activeTool === 'arc' || RP.activeTool === 'smooth') && movedFar) {
+      if ((RP.activeTool === 'construction' || RP.activeTool === 'smooth') && movedFar) {
         var drawOpts = {
           startSnap: RP.lineDrawStart.snap,
           endSnap: (endPt && endPt.kind) ? endPt : null
         };
         if (RP.activeTool === 'smooth') {
-          RP.pushHistory('Draw smooth corner');
+          RP.pushHistory('Draw curve');
           RP.addConstructionSmooth(
-            RP.lineDrawStart.x, RP.lineDrawStart.y, endPt.x, endPt.y, drawOpts);
-        } else if (RP.activeTool === 'arc') {
-          RP.pushHistory('Draw construction arc');
-          RP.addConstructionArc(
             RP.lineDrawStart.x, RP.lineDrawStart.y, endPt.x, endPt.y, drawOpts);
         } else {
           RP.pushHistory('Draw construction line');
@@ -683,19 +673,10 @@ RP.initEvents = function() {
         return;
       }
     }
-    // Nearest wins among lines and arcs. First-in-order would pick an
+    // Nearest wins among lines and curves. First-in-order would pick an
     // arbitrary one of two overlapping lines, and hiding the wrong one is
     // worse than useless.
     var bestId = null, bestTitle = null, bestSq = geoThreshSq;
-    for (var ai = 0; ai < RP.arcs.length; ai++) {
-      var arc = RP.arcs[ai];
-      if (arc.visible === false) continue;
-      var dSqA = RP.arcHitDistSq(arc.id, p.x, p.y);
-      if (dSqA < bestSq) {
-        bestSq = dSqA; bestId = arc.id;
-        bestTitle = arc.label ? ('Arc: ' + arc.label) : ('Arc ' + (ai + 1));
-      }
-    }
     var smCtx = RP.smooths || [];
     for (var si2 = 0; si2 < smCtx.length; si2++) {
       var smc2 = smCtx[si2];
@@ -703,7 +684,7 @@ RP.initEvents = function() {
       var dSqS = RP.smoothHitDistSq(smc2.id, p.x, p.y);
       if (dSqS < bestSq) {
         bestSq = dSqS; bestId = smc2.id;
-        bestTitle = smc2.name || (smc2.label ? ('Smooth corner: ' + smc2.label) : ('Smooth corner ' + (si2 + 1)));
+        bestTitle = smc2.name || (smc2.label ? ('Curve: ' + smc2.label) : ('Curve ' + (si2 + 1)));
       }
     }
     for (var li = 0; li < RP.lines.length; li++) {

@@ -20,7 +20,7 @@ RP.Sketch = RP.Sketch || {};
 RP.Sketch.MAX_LM_RETRIES = 12;
 
 // Ordered list of equation blocks: every constraint, then every entity
-// that contributes its own equations (currently just arcs), then any SOFT
+// that contributes its own equations (curves), then any SOFT
 // rows the caller passed in (see dragPoint). A soft row is
 // { eqs, residual(g, obj, r, row), jacobian(g, obj, J, row) } and is only
 // ever used for a shaping pass that an exact solve then follows.
@@ -43,8 +43,10 @@ RP.Sketch.buildPlan = function(sk, soft) {
     var e = sk.entities[eids[i]];
     def = RP.Sketch.entityDefs[e.type];
     if (!def) continue;
-    items.push({ obj: e, def: def, row: m, eqs: def.equations, weight: def.weight });
-    m += def.equations;
+    // A curve's count depends on how many corner points it has
+    var neq = typeof def.equations === 'function' ? def.equations(e) : def.equations;
+    items.push({ obj: e, def: def, row: m, eqs: neq, weight: def.weight });
+    m += neq;
   }
 
   if (soft) {
@@ -85,16 +87,6 @@ function assemble(plan, g, r, J, n, wAngle, withJ) {
   }
 }
 
-// Endpoint tangencies saved before they carried an orientation get one
-// from the geometry they were saved with — FreeCAD's "autodetect, then lock
-// it" for old sketches. Runs once per constraint; after that it is stored.
-RP.Sketch.backfillTangentOrient = function(sk) {
-  for (var id in sk.constraints) {
-    var c = sk.constraints[id];
-    if (c && c.type === 'tangent_at' && c.orient == null) c.orient = RP.Sketch.tangentAtOrient(sk, c);
-  }
-};
-
 // Solve the sketch in place.
 //
 //   opts.fixedPoints  point ids held constant (this is how dragging pins
@@ -111,7 +103,7 @@ RP.Sketch.backfillTangentOrient = function(sk) {
 // follows as far as it can and the UI can colour it as conflicting.
 //
 // Two separate thresholds on purpose. An EXACTLY-determined cluster (say,
-// an arc tangent to a line at a point that is also pinned by
+// a curve tangent to a line at a point that is also pinned by
 // point_on_line, with its other end coincident to a separately-tangent
 // line) has zero slack: any float noise at all, from a save/load
 // round-trip or an earlier drag, leaves a residual the iteration can
@@ -134,7 +126,9 @@ function solveCore(sk, opts) {
     for (var fi = 0; fi < opts.fixedPoints.length; fi++) fixedSet[opts.fixedPoints[fi]] = true;
   }
 
-  RP.Sketch.backfillTangentOrient(sk);
+  // Old saves' arcs become curves before anything is solved, whichever
+  // way the sketch was loaded (see RP.Sketch.convertArcs).
+  if (RP.Sketch.hasArcs(sk)) RP.Sketch.convertArcs(sk);
   var idx = RP.Sketch.buildIndex(sk, fixedSet);
   var n = idx.n;
   var plan = RP.Sketch.buildPlan(sk, opts.soft);
@@ -324,13 +318,13 @@ function solveCore(sk, opts) {
 
 // The solve everyone calls. Shapes are protected here, not only while
 // dragging: any solve that has to swing geometry a long way — adding
-// `horizontal` to a line drawn steeply tangent to an arc, say — finds that
-// shrinking a line, or an arc's radius or span, is the cheapest way to
+// `horizontal` to a line drawn steeply tangent to a curve, say — finds that
+// shrinking a line is the cheapest way to
 // turn it. A line squeezed to nothing has no direction, so the tangent on
 // it can no longer be stated and the solve stalls in conflict.
 //
-// So: solve, and if anything collapsed below DRAG_MIN_LENGTH of what it
-// was (or an arc wrapped through zero), start again with the soft floors
+// So: solve, and if a line collapsed below DRAG_MIN_LENGTH of what it
+// was, start again with the soft floors
 // that dragging uses, then settle it exactly. When nothing collapses —
 // nearly always — this costs one cheap check after the solve.
 RP.Sketch.solve = function(sk, opts) {
@@ -340,15 +334,12 @@ RP.Sketch.solve = function(sk, opts) {
   // A drag measures collapse against the shape it started with, not the
   // previous mouse event (see dragPoint).
   var lens = opts.shapeRef ? opts.shapeRef.lengths : lineLengths(sk);
-  var arcs = opts.shapeRef ? opts.shapeRef.arcs : arcState(sk);
   var res = solveCore(sk, opts);
-  if (!collapsed(sk, lens, arcs)) return res;
+  if (!collapsed(sk, lens)) return res;
   restorePoints(sk, before);
   var shaped = {};
   for (var k in opts) shaped[k] = opts[k];
-  shaped.soft = minLengthRows(sk, lens, RP.Sketch.DRAG_SOFT_WEIGHT)
-    .concat(sweepRows(sk, arcs, RP.Sketch.DRAG_SOFT_WEIGHT))
-    .concat(radiusRows(sk, arcs, RP.Sketch.DRAG_SOFT_WEIGHT));
+  shaped.soft = minLengthRows(sk, lens, RP.Sketch.DRAG_SOFT_WEIGHT);
   solveCore(sk, shaped);
   var settled = solveCore(sk, opts);
   // Keep whichever is better; the guard must never make a solve worse.
@@ -356,83 +347,12 @@ RP.Sketch.solve = function(sk, opts) {
   return settled;
 };
 
-function collapsed(sk, lens, arcs) {
+function collapsed(sk, lens) {
   var f = RP.Sketch.DRAG_MIN_LENGTH;
   var nowL = lineLengths(sk);
   for (var id in lens) if (nowL[id] != null && nowL[id] < lens[id] * f) return true;
-  var nowA = arcState(sk);
-  for (var a in arcs) {
-    if (!nowA[a]) continue;
-    if (nowA[a].r < arcs[a].r * f) return true;
-    if (Math.abs(nowA[a].span - arcs[a].span) > Math.PI) return true;
-  }
   return false;
 }
-
-// An arc held tangent to a line cannot change which side of it the centre
-// sits on by moving continuously: the centre would have to travel through
-// infinity, and the arc flattens on the way. Levenberg-Marquardt follows
-// that path faithfully and strands the arc at a radius of 1e5 with no way
-// back — no conflict, but a curve that has straightened out and stopped
-// responding.
-//
-// The escape is that the correct centre is available in closed form. For
-// an arc tangent to a line at p and passing through its other end q, with
-// n̂ the unit normal to the line:
-//
-//     R = |q − p|² / (2 |(q − p)·n̂|),   c = p + sign((q − p)·n̂)·R·n̂
-//
-// So when a radius has run away, re-seed the centre there and re-solve.
-// The solver still has the last word — the guess is only kept if it
-// actually satisfies the sketch better.
-RP.Sketch.FLAT_ARC_RADII = 40;   // × charLength before an arc counts as flat
-
-RP.Sketch.rescueFlatArcs = function(sk, solveOpts) {
-  var limit = (sk.charLength || 100) * RP.Sketch.FLAT_ARC_RADII;
-  var cids = RP.Sketch.constraintIds(sk);
-  var rescued = 0;
-
-  for (var i = 0; i < cids.length; i++) {
-    var c = sk.constraints[cids[i]];
-    if (!c || c.type !== 'tangent_at') continue;
-    var line = sk.entities[c.refs[0]], arc = sk.entities[c.refs[1]];
-    var p = sk.entities[c.refs[2]];
-    if (!line || !arc || !p) continue;
-    var cen = sk.entities[arc.center];
-    var q = sk.entities[arc.p1 === p.id ? arc.p2 : arc.p1];
-    if (!cen || !q) continue;
-    if (Math.hypot(p.x - cen.x, p.y - cen.y) <= limit) continue;
-
-    var a = sk.entities[line.p1], b = sk.entities[line.p2];
-    if (!a || !b) continue;
-    var dx = b.x - a.x, dy = b.y - a.y;
-    var L = Math.hypot(dx, dy);
-    if (L < 1e-9) continue;
-    // The tangent locks which side of the line the centre is on (see
-    // tangent_at), so that side's normal is the only one worth seeding on.
-    var side = (c.orient === Math.PI) ? -1 : 1;
-    var nx = side * -dy / L, ny = side * dx / L;
-    var vx = q.x - p.x, vy = q.y - p.y;
-    var d = vx * nx + vy * ny;                  // how far off the line q is, on that side
-    if (d < 1e-6) continue;                     // on the line, or the side no such circle reaches
-    var R = (vx * vx + vy * vy) / (2 * d);
-    if (!isFinite(R) || R > limit) continue;
-
-    var before = { x: cen.x, y: cen.y };
-    var beforeResid = sk.residual;
-    cen.x = p.x + R * nx;
-    cen.y = p.y + R * ny;
-    var res = RP.Sketch.solve(sk, solveOpts);
-    // Only keep the branch switch if it genuinely solved better.
-    if (!res.ok && !(beforeResid != null && res.residual < beforeResid)) {
-      cen.x = before.x; cen.y = before.y;
-      RP.Sketch.solve(sk, solveOpts);
-    } else {
-      rescued++;
-    }
-  }
-  return rescued;
-};
 
 // ---- dragging ---------------------------------------------------------
 //
@@ -442,7 +362,7 @@ RP.Sketch.rescueFlatArcs = function(sk, solveOpts) {
 //
 // One drag is a SESSION, from the first move until RP.Sketch.endDrag(): it
 // remembers every line's length as the drag began. That memory is what
-// stops a free line from being squeezed to nothing. Dragging an arc's end
+// stops a free line from being squeezed to nothing. Dragging a curve's end
 // towards the far end of the line tangent to it used to shorten that line
 // a little on every mouse move — nothing tells the solver the far end may
 // move too — until it reached ~1e-7, where its direction is numerically
@@ -452,14 +372,14 @@ RP.Sketch.rescueFlatArcs = function(sk, solveOpts) {
 //
 //   1. PINNED  the dragged point pinned at the cursor. If that squeezed a
 //              line below DRAG_MIN_LENGTH of its length at the start of the
-//              drag (or an arc's radius or span), RP.Sketch.solve redoes it
+//              drag, RP.Sketch.solve redoes it
 //              with soft rows resisting exactly that — zero above the
 //              floor, so lines behave as they always did, free ends staying
 //              put, until one gets short and its far end is pushed ahead
 //              instead of the line collapsing. This is the answer if it
 //              solves.
 //   3. LAG     the cursor is somewhere the constraints cannot follow, or
-//              following it would wrap an arc through zero in one move. The
+//              following it would break a curve in one move. The
 //              cursor becomes a soft target too, from where this move
 //              started, and an exact solve with nothing pinned settles it.
 //              The point gets as close as the sketch allows and the status
@@ -506,97 +426,6 @@ function minLengthRows(sk, start, w) {
   return rows;
 }
 
-// Arcs get the same protection, on their sweep: an arc whose span passes
-// through zero wraps to a full circle (or the reverse), which is a real
-// change of shape the user did not ask for. Soft floor at 10% of the span
-// the drag started with, soft ceiling the same distance short of 360°.
-// Measured as arc length at the starting radius, so it is a length like
-// every other position row.
-function arcState(sk) {
-  var out = {};
-  for (var id in sk.entities) {
-    var e = sk.entities[id];
-    if (!e || e.type !== 'arc') continue;
-    var geo = RP.Sketch.arcGeometry(sk, e);
-    if (geo) out[id] = { span: Math.abs(geo.sweep), r: geo.radius };
-  }
-  return out;
-}
-
-function sweepRows(sk, start, w) {
-  var TAU = Math.PI * 2, rows = [];
-  for (var id in start) {
-    var arc = sk.entities[id];
-    if (!arc) continue;
-    var lo = start[id].span * RP.Sketch.DRAG_MIN_LENGTH;
-    var hi = TAU - (TAU - start[id].span) * RP.Sketch.DRAG_MIN_LENGTH;
-    var k = w * start[id].r;
-    rows.push({
-      eqs: 1,
-      arc: arc, lo: lo, hi: hi, k: k,
-      // |sweep| and the angles it is made of, at the solver's parameters.
-      span: function(g) {
-        var c = this.arc.center;
-        var v1x = g.px(this.arc.p1) - g.px(c), v1y = g.py(this.arc.p1) - g.py(c);
-        var v2x = g.px(this.arc.p2) - g.px(c), v2y = g.py(this.arc.p2) - g.py(c);
-        var d = Math.atan2(v2y, v2x) - Math.atan2(v1y, v1x);
-        d = ((d % TAU) + TAU) % TAU;
-        return { span: this.arc.ccw ? d : TAU - d, v1x: v1x, v1y: v1y, v2x: v2x, v2y: v2y };
-      },
-      residual: function(g, o, r, row) {
-        var s = o.span(g).span;
-        r[row] = s < o.lo ? o.k * (o.lo - s) : s > o.hi ? o.k * (o.hi - s) : 0;
-      },
-      jacobian: function(g, o, J, row) {
-        var q = o.span(g);
-        if (q.span >= o.lo && q.span <= o.hi) return;
-        var q1 = q.v1x * q.v1x + q.v1y * q.v1y, q2 = q.v2x * q.v2x + q.v2y * q.v2y;
-        if (q1 < 1e-12 || q2 < 1e-12) return;
-        // d|sweep| = sgn · (dφ(p2 − c) − dφ(p1 − c)), and the residual is −k·d|sweep|
-        var f = -o.k * (o.arc.ccw ? 1 : -1);
-        function put(pid, ax, ay) {
-          var col = g.cx(pid);
-          if (col >= 0) { J[row][col] += f * ax; J[row][col + 1] += f * ay; }
-        }
-        put(o.arc.p2, -q.v2y / q2, q.v2x / q2);
-        put(o.arc.p1, q.v1y / q1, -q.v1x / q1);
-        put(o.arc.center, q.v2y / q2 - q.v1y / q1, -q.v2x / q2 + q.v1x / q1);
-      }
-    });
-  }
-  return rows;
-}
-
-// And on radius: an arc whose centre lands on its own endpoint has no
-// direction at either end, and no tangency involving it can be stated.
-function radiusRows(sk, start, w) {
-  var rows = [];
-  for (var id in start) {
-    var arc = sk.entities[id];
-    var floor = start[id].r * RP.Sketch.DRAG_MIN_LENGTH;
-    if (!arc || !(floor > 0)) continue;
-    rows.push({
-      eqs: 1, arc: arc, floor: floor,
-      residual: function(g, o, r, row) {
-        var c = o.arc.center, p = o.arc.p1;
-        var R = Math.hypot(g.px(p) - g.px(c), g.py(p) - g.py(c));
-        r[row] = R < o.floor ? w * (o.floor - R) : 0;
-      },
-      jacobian: function(g, o, J, row) {
-        var c = o.arc.center, p = o.arc.p1;
-        var dx = g.px(p) - g.px(c), dy = g.py(p) - g.py(c);
-        var R = Math.hypot(dx, dy);
-        if (R >= o.floor || R < 1e-12) return;
-        var ux = -w * dx / R, uy = -w * dy / R;
-        var cp = g.cx(p), cc = g.cx(c);
-        if (cp >= 0) { J[row][cp] += ux; J[row][cp + 1] += uy; }
-        if (cc >= 0) { J[row][cc] -= ux; J[row][cc + 1] -= uy; }
-      }
-    });
-  }
-  return rows;
-}
-
 function cursorRows(pointId, x, y, w) {
   return [{
     eqs: 2,
@@ -626,13 +455,28 @@ function restorePoints(sk, saved) {
   }
 }
 
-// Did any arc's span jump by more than half a turn in one move? That is an
-// arc wrapping through zero (or 360°) between two mouse events — too fast
-// for the soft span rows, which only see where a solve landed.
-function arcWrapped(sk, spansBefore) {
-  var now = arcState(sk);
-  for (var id in spansBefore) {
-    if (now[id] && Math.abs(now[id].span - spansBefore[id].span) > Math.PI) return true;
+// Did a curve break - its corner points no longer making a curve (a half
+// past 180 degrees, or the halves turning opposite ways) - turn the other
+// way, or swing an end round by more than a right angle, in one move? A
+// corner point jumping past its end does that, and it folds the line
+// tangent there back over the curve. Too fast for anything to steer back.
+function curveState(sk) {
+  var out = {};
+  for (var id in sk.entities) {
+    var e = sk.entities[id];
+    if (!e || e.type !== 'smooth') continue;
+    var g = RP.Sketch.smoothGeometry(sk, e);
+    out[id] = g ? { sign: g.sweep >= 0 ? 1 : -1, h0: g.h0, h1: g.h0 + g.sweep } : null;
+  }
+  return out;
+}
+function curveBroke(sk, before) {
+  var now = curveState(sk);
+  function swung(a, b) { return Math.cos(a - b) < 0; }
+  for (var id in before) {
+    var b = before[id], n = now[id];
+    if (!b) continue;
+    if (!n || n.sign !== b.sign || swung(n.h0, b.h0) || swung(n.h1, b.h1)) return true;
   }
   return false;
 }
@@ -690,14 +534,14 @@ RP.Sketch.dragPoint = function(sk, pointId, x, y, opts) {
   if (!e || e.type !== 'point') return null;
   // A drag of a different point, or a call with no session, starts one.
   if (!sk._drag || sk._drag.pointId !== pointId) {
-    sk._drag = { pointId: pointId, lengths: lineLengths(sk), arcs: arcState(sk),
+    sk._drag = { pointId: pointId, lengths: lineLengths(sk),
                  frozen: RP.Sketch.pointsOutsideComponent(sk, pointId) };
   }
   var frozen = sk._drag.frozen;
   var maxIter = (opts && opts.maxIter) || 30;
   var w = RP.Sketch.DRAG_SOFT_WEIGHT;
   var before = savePoints(sk);
-  var spansBefore = arcState(sk);
+  var curvesBefore = curveState(sk);
   var wasSolvable = sk.status !== 'conflict';
 
   // 1 + 2: the point at the cursor. RP.Sketch.solve reshapes (the soft
@@ -707,32 +551,22 @@ RP.Sketch.dragPoint = function(sk, pointId, x, y, opts) {
   if (opts && opts.tol) pin.tol = opts.tol;
   e.x = x; e.y = y;
   var pinned = RP.Sketch.solve(sk, pin);
-
-  // An arc stranded at a huge radius has a closed-form way back; this has
-  // to happen while the point is still at the cursor (see rescueFlatArcs).
-  if (RP.Sketch.rescueFlatArcs(sk, pin)) {
-    var retried = RP.Sketch.solve(sk, pin);
-    if (retried.ok && !arcWrapped(sk, spansBefore)) return retried;
-  } else if (pinned.ok && !arcWrapped(sk, spansBefore)) {
-    return pinned;
-  }
+  if (pinned.ok && !curveBroke(sk, curvesBefore)) return pinned;
 
   // 3: unreachable. Start again from where this move began, let the
   // cursor pull rather than pin, then settle the sketch exactly. Both get
   // a small budget: if this does not come together quickly, the point
   // stays put for this mouse event and the next one tries again.
   restorePoints(sk, before);
-  var shape = minLengthRows(sk, sk._drag.lengths, w)
-    .concat(sweepRows(sk, sk._drag.arcs, w))
-    .concat(radiusRows(sk, sk._drag.arcs, w));
+  var shape = minLengthRows(sk, sk._drag.lengths, w);
   RP.Sketch.solve(sk, { maxIter: 15, fixedPoints: frozen, soft: shape.concat(cursorRows(pointId, x, y, w)) });
   var free = { maxIter: 15, fixedPoints: frozen, shapeRef: sk._drag, skipRank: true };
   if (opts && opts.tol) free.tol = opts.tol;
   var released = RP.Sketch.solve(sk, free);
-  // Even pulled gently it would wrap an arc, or it found no valid
+  // Even pulled gently it would break a curve, or it found no valid
   // configuration at all: stay put. A drag never turns a solvable sketch
   // red.
-  if (arcWrapped(sk, spansBefore) || (!released.ok && wasSolvable)) {
+  if (curveBroke(sk, curvesBefore) || (!released.ok && wasSolvable)) {
     restorePoints(sk, before);
     released = RP.Sketch.solve(sk, { maxIter: maxIter, fixedPoints: frozen, unguarded: true, skipRank: true });
   }

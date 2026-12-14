@@ -75,8 +75,7 @@ RP.calibration = null;
 // Read-only VIEW over the sketch layer, rebuilt by RP.rebuildLines().
 // Line ids are sketch entity ids — there is no separate line id space.
 RP.lines = [];
-RP.arcs = [];     // sibling view for arc entities
-RP.smooths = [];  // sibling view for smooth corner entities (js/sketch/smooth.js)
+RP.smooths = [];  // sibling view for curves - arcs and smooth corners (js/sketch/smooth.js)
 RP.points = [];   // standalone points — reference marks, not endpoints
 
 // Routes: { id, name, nodes: [{x,y,id,isCheckpoint,checkpointName}], segments: [{id,fromNodeId,toNodeId,direction,mode,...}], visible }
@@ -93,11 +92,10 @@ RP.activeTool = 'construction';
 // to Route mode; this guard stops a stale save or a bookmarked call from
 // selecting a tool that no longer does anything.
 RP.ROUTE_EDIT_LOCKED = true;
-// `arc` is no longer locked: it now draws a SKETCH arc, not a route arc.
 RP.LOCKED_TOOLS = { route: 1, freehand: 1, checkpoint: 1 };
 
 RP.TOOL_LABELS = {
-  construction: 'Construction', select: 'Select', arc: 'Arc', smooth: 'Smooth corner',
+  construction: 'Construction', select: 'Select', smooth: 'Curve',
   point: 'Point', constrain: 'Constrain'
 };
 
@@ -170,7 +168,7 @@ RP.CODE_CONFIG_FIELDS = [
 // builtins are values MEASURED from the drawing (or, for {name}, typed on
 // the checkpoint itself). They are read-only and cannot be shadowed by a
 // parameter: a parameter called "radius" would let the code disagree
-// with the arc that was drawn.
+// with the curve that was drawn.
 //
 // templates: the first is the movement's own; any others are variants
 // that fall back to it when left blank (a turn's pivot styles).
@@ -181,8 +179,8 @@ RP.CODE_CONFIG_FIELDS = [
 RP.BUILTINS = {
   distance:          'Leg length in the output unit (negative when driving backwards)',
   angle:             'Turn angle in degrees, clockwise positive',
-  radius:            'Arc radius in the output unit (+right / -left); smooth corner: its tightest radius',
-  ramp:              'Smooth corner: share of the turn in the curvature ramps (0 = constant radius, 1 = all ramp)',
+  radius:            'Curve radius in the output unit (with a ramp: its tightest radius), always positive',
+  ramp:              'Curve: share of the turn in the curvature ramps (0 = an arc, 1 = all ramp)',
   reversed:          'Whether this leg is driven backwards',
   expected_distance: 'Leg length as drawn, for slowing on approach',
   name:              'The checkpoint’s name'
@@ -194,14 +192,12 @@ RP.MOVEMENTS = [
     templates: [{ key: 'template',   label: 'Turn in place' },
                 { key: 'pivotLeft',  label: 'Pivot left',  fallback: true },
                 { key: 'pivotRight', label: 'Pivot right', fallback: true }] },
-  { key: 'arc', label: 'Arc', builtins: ['angle', 'radius', 'distance'],
-    templates: [{ key: 'template', label: 'Arc' }] },
-  // A smooth corner entity (js/sketch/smooth.js): a curve with no curvature
-  // jumps. {angle} is the chassis turn, clockwise positive; {radius} its
-  // tightest radius, always positive; {ramp} its shape; {reversed} whether
-  // it is driven backwards.
-  { key: 'smooth', label: 'Smooth corner', builtins: ['angle', 'radius', 'ramp', 'distance', 'reversed'],
-    templates: [{ key: 'template', label: 'Smooth corner' }] },
+  // A curve (js/sketch/smooth.js): an arc (ramp 0) or a smooth corner.
+  // {angle} is the chassis turn, clockwise positive; {radius} its
+  // (tightest) radius, always positive; {ramp} its shape; {reversed}
+  // whether it is driven backwards. The key stays 'smooth' for old saves.
+  { key: 'smooth', label: 'Curve', builtins: ['angle', 'radius', 'ramp', 'distance', 'reversed'],
+    templates: [{ key: 'template', label: 'Curve' }] },
   { key: 'wall_align', label: 'Wall align', builtins: ['reversed', 'expected_distance'],
     templates: [{ key: 'template', label: 'Wall align' }] },
   { key: 'linetrace', label: 'Line trace · distance', builtins: ['distance', 'reversed'],
@@ -225,7 +221,6 @@ RP.DEFAULT_MOVEMENTS = (function() {
     forward:         { template: 'robot.move_distance({distance}, power={speed}{extra_args})', params: [speed, extra] },
     turn:            { template: 'robot.turn_in_place({angle}, power={speed}{extra_args})', pivotLeft: '', pivotRight: '',
                        params: [speed, extra] },
-    arc:             { template: 'robot.turn_arc(angle={angle}, speed={speed}, radius={radius})', params: [speed] },
     smooth:          { template: 'robot.curve(angle={angle}, radius={radius}, ramp={ramp}, reversed={reversed}, speed={speed})',
                        params: [speed] },
     wall_align:      { template: 'robot.wall_align(reversed={reversed}, power={speed}, expected_distance={expected_distance}{extra_args})',
@@ -459,17 +454,9 @@ RP.computeSnap = function(ix, iy, opts) {
     considerPoint(l.x1, l.y1, l.p1);
     considerPoint(l.x2, l.y2, l.p2);
   }
-  // Arc ends, so a line can be drawn away from where an arc finishes. The
-  // centre is deliberately not offered: it is a control handle, not a
-  // place on the mat you would measure to.
-  for (var ai2 = 0; ai2 < RP.arcs.length; ai2++) {
-    var sarc = RP.arcs[ai2];
-    if (sarc.visible === false) continue;
-    considerPoint(sarc.x1, sarc.y1, sarc.p1);
-    considerPoint(sarc.x2, sarc.y2, sarc.p2);
-  }
-  // Smooth corner ends and vertices (the vertex is where its tangents meet -
-  // a real corner on the mat, worth measuring to).
+  // Curve ends, so a line can be drawn away from where a curve finishes, and
+  // corner points (where its tangents meet - a real corner on the mat,
+  // worth measuring to).
   var smSnap = RP.smooths || [];
   for (var ssi = 0; ssi < smSnap.length; ssi++) {
     var ssm = smSnap[ssi];
@@ -477,6 +464,7 @@ RP.computeSnap = function(ix, iy, opts) {
     considerPoint(ssm.x1, ssm.y1, ssm.p1);
     considerPoint(ssm.x2, ssm.y2, ssm.p2);
     considerPoint(ssm.vx, ssm.vy, ssm.vertex);
+    if (ssm.vertex2 != null) considerPoint(ssm.v2x, ssm.v2y, ssm.vertex2);
   }
   // Standalone points exist to be snapped to — that is the whole job.
   for (var spi2 = 0; spi2 < RP.points.length; spi2++) {
@@ -669,6 +657,7 @@ RP.setTool = function(tool) {
     if (lockHint) lockHint.textContent = 'Route editing lives in Route mode now';
     return;
   }
+  if (tool === 'arc') tool = 'smooth';   // arcs are curves now
   RP.activeTool = tool;
   // Update top-bar tool buttons and sidebar tool buttons in one pass.
   var btns = document.querySelectorAll('.tool-btn[data-tool], .sidebar-tool-btn[data-tool]');
@@ -681,8 +670,7 @@ RP.setTool = function(tool) {
     if (tool === 'construction') hint.textContent = 'Drag to draw a line';
     else if (tool === 'select') hint.textContent = 'Click dots/endpoints to move';
     else if (tool === 'point') hint.textContent = 'Click to place a reference point';
-    else if (tool === 'arc') hint.textContent = 'Drag the chord · then drag the centre to curve it';
-    else if (tool === 'smooth') hint.textContent = 'Drag from one end to the other · between two line ends it rounds their corner · drag the vertex to shape it';
+    else if (tool === 'smooth') hint.textContent = 'Drag from one end to the other · between two line ends it joins them smoothly · drag the corner point to shape it';
     else if (tool === 'constrain') hint.textContent = 'Click geometry to select · shift-click adds · drag points to move';
   }
   // Cancel any in-progress drawing when switching tools.

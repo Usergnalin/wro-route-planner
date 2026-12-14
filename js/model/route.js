@@ -24,7 +24,6 @@
 var RP = window.RP || {};
 
 RP.MOVE_FORWARD         = 'forward';
-RP.MOVE_ARC             = 'arc';
 RP.MOVE_SMOOTH          = 'smooth';
 RP.MOVE_LINETRACE_DIST  = 'linetrace_dist';
 RP.MOVE_LINETRACE_JUNCT = 'linetrace_junct';
@@ -37,7 +36,7 @@ RP.MOVE_TELEPORT        = 'teleport';
 // driven in either direction, so "Straight" is what it is, and "Forwards
 // / Backwards" is the separate Drive toggle's job to say.
 RP.MOVE_LABELS = {
-  forward: 'Straight', arc: 'Arc', smooth: 'Smooth corner',
+  forward: 'Straight', smooth: 'Curve',
   linetrace_dist: 'Line trace (dist)',
   linetrace_junct: 'Line trace (junct)',
   wall_align: 'Wall align', teleport: 'Teleport'
@@ -48,7 +47,7 @@ RP.MOVE_LABELS = {
 // where geometry lives in the solver.
 RP.MODE_TO_MOVE = {
   normal: 'forward',
-  arc: 'arc',
+  arc: 'smooth',
   linetrace_dist: 'linetrace_dist',
   linetrace_junct: 'linetrace_junct',
   wall_align: 'wall_align',
@@ -83,7 +82,7 @@ RP.addMove = function(routeId, entityId, opts) {
   if (!route) return null;
   var sk = RP.ensureSketch();
   var ent = sk.entities[entityId];
-  if (!ent || (ent.type !== 'line' && ent.type !== 'arc' && ent.type !== 'smooth')) return null;
+  if (!ent || (ent.type !== 'line' && ent.type !== 'smooth')) return null;
   opts = opts || {};
 
   var el = RP.makeMoveAction(entityId, ent.type, opts);
@@ -173,7 +172,7 @@ RP.bestInsertionFor = function(route, entityId) {
   var sk = RP.ensureSketch();
   var ent = sk.entities[entityId];
   var moves = route ? RP.moveActions(route) : [];
-  if (!ent || (ent.type !== 'line' && ent.type !== 'arc' && ent.type !== 'smooth')) {
+  if (!ent || (ent.type !== 'line' && ent.type !== 'smooth')) {
     return { index: moves.length, flip: false, joins: 0 };
   }
   if (!moves.length) return { index: 0, flip: false, joins: 0 };
@@ -211,10 +210,6 @@ RP.moveLengthMm = function(el) {
   var ent = sk.entities[el.entityId];
   if (!ent) return null;
   var ppm = RP.calibration.pixelsPerMm;
-  if (ent.type === 'arc') {
-    var g = RP.Sketch.arcGeometry(sk, ent);
-    return g ? Math.abs(g.sweep) * g.radius / ppm : null;
-  }
   if (ent.type === 'smooth') {
     var sg = RP.Sketch.smoothGeometry(sk, ent);
     return sg ? sg.length / ppm : null;
@@ -228,7 +223,7 @@ RP.moveLengthMm = function(el) {
 // corners all carry p1/p2, so this is the same for each.
 RP.moveEndpoints = function(sk, el) {
   var ent = sk.entities[el.entityId];
-  if (!ent || (ent.type !== 'line' && ent.type !== 'arc' && ent.type !== 'smooth')) return null;
+  if (!ent || (ent.type !== 'line' && ent.type !== 'smooth')) return null;
   return el.flip ? { entry: ent.p2, exit: ent.p1 }
                  : { entry: ent.p1, exit: ent.p2 };
 };
@@ -236,10 +231,8 @@ RP.moveEndpoints = function(sk, el) {
 // Which moves make sense for the geometry an element references.
 RP.movesForEntity = function(entityType) {
   if (entityType === 'smooth') return [RP.MOVE_SMOOTH, RP.MOVE_TELEPORT];
-  return entityType === 'arc'
-    ? [RP.MOVE_ARC, RP.MOVE_TELEPORT]
-    : [RP.MOVE_FORWARD, RP.MOVE_LINETRACE_DIST, RP.MOVE_LINETRACE_JUNCT,
-       RP.MOVE_WALL_ALIGN, RP.MOVE_TELEPORT];
+  return [RP.MOVE_FORWARD, RP.MOVE_LINETRACE_DIST, RP.MOVE_LINETRACE_JUNCT,
+          RP.MOVE_WALL_ALIGN, RP.MOVE_TELEPORT];
 };
 
 // Travel direction along each piece of geometry is a CONSEQUENCE of the
@@ -563,6 +556,19 @@ RP.liftElementsToActions = function(route) {
   route.actions = acts;
 };
 
+// Moves saved before arcs and smooth corners became one curve: an `arc`
+// move drives a curve now. -> how many changed.
+RP.migrateArcMoves = function() {
+  var n = 0;
+  for (var r = 0; r < RP.routes.length; r++) {
+    var acts = RP.routes[r].actions || [];
+    for (var i = 0; i < acts.length; i++) {
+      if (acts[i] && acts[i].move === 'arc') { acts[i].move = RP.MOVE_SMOOTH; n++; }
+    }
+  }
+  return n;
+};
+
 RP.migrateRoutesToActions = function() {
   var sk = RP.ensureSketch();
   var migrated = 0;
@@ -610,17 +616,18 @@ RP.migrateRoutesToActions = function() {
       var p2 = RP.Sketch.addPoint(sk, n2.x, n2.y);
 
       // Old arcs were a chord plus a `sagitta` bulge. Convert them into
-      // REAL arc entities so the solver owns their geometry too; the
-      // sagitta representation dies with this migration.
+      // REAL curve entities (ramp 0) so the solver owns their geometry too;
+      // the sagitta representation dies with this migration.
       var oldMode = seg.mode || 'normal';
       var arcGeom = (oldMode === 'arc' && seg.sagitta && RP.computeArcGeom)
         ? RP.computeArcGeom(n1.x, n1.y, n2.x, n2.y, seg.sagitta)
         : null;
 
       var line;
-      if (arcGeom) {
-        var pc = RP.Sketch.addPoint(sk, arcGeom.cx, arcGeom.cy);
-        line = RP.Sketch.addArc(sk, pc.id, p1.id, p2.id, arcGeom.sweepRad > 0);
+      var corners = arcGeom ? RP.Sketch.smoothFromArc(sk, { x: arcGeom.cx, y: arcGeom.cy },
+                                                       p1, p2, arcGeom.sweepRad > 0) : null;
+      if (corners) {
+        line = RP.Sketch.addSmooth(sk, p1.id, corners.vertex, p2.id, 0, corners.vertex2);
       } else {
         line = RP.Sketch.addLine(sk, p1.id, p2.id);
       }
@@ -653,7 +660,8 @@ RP.migrateRoutesToActions = function() {
 
       var mode = oldMode;
       RP.addMove(route.id, line.id, {
-        move: RP.MODE_TO_MOVE[mode] || 'forward',
+        move: line.type === 'smooth' ? RP.MOVE_SMOOTH
+            : (RP.MODE_TO_MOVE[mode] === RP.MOVE_SMOOTH ? 'forward' : (RP.MODE_TO_MOVE[mode] || 'forward')),
         flip: !storedForward,
         // Old effectiveBackward was (direction XOR traversal); with flip
         // now carrying traversal, reverse holds the chassis orientation.

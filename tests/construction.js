@@ -248,7 +248,7 @@ check('a standalone point appears in its own view, not among the lines', () => {
   const made = RP.addConstructionPoint(40, 60);
   assert(!!made && !!made.point, 'point created');
   assert(RP.points.length === 1, 'one standalone point, got ' + RP.points.length);
-  assert(RP.lines.length === 0 && RP.arcs.length === 0, 'and no line or arc');
+  assert(RP.lines.length === 0 && RP.smooths.length === 0, 'and no line or curve');
   assertClose(RP.points[0].x, 40, 1e-9);
   assertClose(RP.points[0].y, 60, 1e-9);
 });
@@ -268,13 +268,13 @@ check('a standalone point is a snap target', () => {
     'expected to snap to the point, got ' + JSON.stringify(s));
 });
 
-check('arc ends are snap targets, so a line can start where an arc stops', () => {
+check('curve ends are snap targets, so a line can start where a curve stops', () => {
   const RP = fresh();
-  const arc = RP.addConstructionArc(0, 0, 100, 0, { sagitta: 30 });
+  const arc = RP.addConstructionSmooth(0, 0, 100, 0, {});
   const p2 = RP.sketch.entities[arc.p2.id];
   const s = RP.computeSnap(p2.x + 2, p2.y + 2, { kind: 'point' });
   assert(s && s.pointId === arc.p2.id,
-    'expected the arc end, got ' + JSON.stringify(s));
+    'expected the curve end, got ' + JSON.stringify(s));
 });
 
 check('a standalone point can be constrained like any other point', () => {
@@ -305,18 +305,18 @@ check('deleting a standalone point removes it; one in use is kept', () => {
 function tangentsIn(RP) {
   const sk = RP.sketch;
   return RP.Sketch.constraintIds(sk)
-    .filter(id => /^tangent/.test(sk.constraints[id].type));
+    .filter(id => /tangent/.test(sk.constraints[id].type));
 }
 
-// The tangent direction of an arc at one of its endpoints.
+// The tangent direction of a curve at its start: towards its corner point.
 function arcTangentAt(RP, arcId, pointId) {
   const sk = RP.sketch;
-  const arc = sk.entities[arcId];
-  const c = sk.entities[arc.center], p = sk.entities[pointId];
-  return Math.atan2(p.x - c.x, -(p.y - c.y));   // radius rotated 90°
+  const cv = sk.entities[arcId];
+  const v = sk.entities[cv.vertex], p = sk.entities[pointId];
+  return Math.atan2(v.y - p.y, v.x - p.x);
 }
 
-check('an arc drawn onto a line end is made tangent to it', () => {
+check('a curve drawn onto a line end is made tangent to it', () => {
   const RP = fresh();
   const line = RP.addConstructionLine(0, 0, 100, 0);
   // Pinned so "along the line" still means +X after the solve — an
@@ -325,23 +325,24 @@ check('an arc drawn onto a line end is made tangent to it', () => {
   RP.Sketch.addConstraint(RP.sketch, 'fix', [line.p2.id]);
   RP.solveSketch();
   const endSnap = RP.computeSnap(100, 0, { kind: 'point' });
-  assert(endSnap && endSnap.pointId === line.p2.id, 'the arc should snap to the line end');
+  assert(endSnap && endSnap.pointId === line.p2.id, 'the curve should snap to the line end');
 
-  const arc = RP.addConstructionArc(100, 0, 180, 60, { startSnap: endSnap });
+  const arc = RP.addConstructionSmooth(100, 0, 180, 60, { startSnap: endSnap });
+  arc.arc = arc.smooth;
   assert(arc.tangents.length === 1, 'one tangent added, got ' + arc.tangents.length);
   assert(tangentsIn(RP).length === 1, 'and it is in the sketch');
 
-  // Tangency means the arc leaves along the line's own direction.
+  // Tangency means the curve leaves along the line's own direction.
   const t = arcTangentAt(RP, arc.arc.id, arc.p1.id);
   const along = Math.atan2(0, 100);          // the line runs along +X
   const diff = Math.abs(Math.atan2(Math.sin(t - along), Math.cos(t - along)));
   assert(Math.min(diff, Math.PI - diff) < 1e-3,
-    'arc should leave along the line, off by ' + (diff * 180 / Math.PI).toFixed(2) + '°');
+    'curve should leave along the line, off by ' + (diff * 180 / Math.PI).toFixed(2) + '°');
 });
 
-check('a line drawn away from an arc end is made tangent too', () => {
+check('a line drawn away from a curve end is made tangent too', () => {
   const RP = fresh();
-  const arc = RP.addConstructionArc(0, 0, 100, 0, { sagitta: 30 });
+  const arc = RP.addConstructionSmooth(0, 0, 100, 0, {});
   const p2 = RP.sketch.entities[arc.p2.id];
   const snap = RP.computeSnap(p2.x, p2.y, { kind: 'point' });
   const line = RP.addConstructionLine(p2.x, p2.y, p2.x + 90, p2.y + 40, { startSnap: snap });
@@ -354,14 +355,14 @@ check('no tangent is guessed at a corner where two lines already meet', () => {
   const bSnap = RP.computeSnap(100, 0, { kind: 'point' });
   RP.addConstructionLine(100, 0, 100, 80, { startSnap: bSnap });
   const cSnap = RP.computeSnap(100, 0, { kind: 'point' });
-  const arc = RP.addConstructionArc(100, 0, 170, 60, { startSnap: cSnap });
+  const arc = RP.addConstructionSmooth(100, 0, 170, 60, { startSnap: cSnap });
   assert(arc.tangents.length === 0,
     'two candidate lines is ambiguous, so nothing should be guessed');
 });
 
-check('an arc drawn in free space gets no tangent', () => {
+check('a curve drawn in free space gets no tangent', () => {
   const RP = fresh();
-  const arc = RP.addConstructionArc(200, 200, 300, 260, {});
+  const arc = RP.addConstructionSmooth(200, 200, 300, 260, {});
   assert(arc.tangents.length === 0, 'nothing to be tangent to');
   assert(tangentsIn(RP).length === 0, 'and none in the sketch');
 });
@@ -371,7 +372,7 @@ check('autoConstrain off suppresses the tangent as well', () => {
   const line = RP.addConstructionLine(0, 0, 100, 0);
   const snap = RP.computeSnap(100, 0, { kind: 'point' });
   RP.autoConstrain = false;
-  const arc = RP.addConstructionArc(100, 0, 180, 60, { startSnap: snap });
+  const arc = RP.addConstructionSmooth(100, 0, 180, 60, { startSnap: snap });
   RP.autoConstrain = true;
   assert(arc.tangents.length === 0, 'the whole auto layer is one switch');
 });
@@ -381,10 +382,11 @@ check('tangency survives dragging the line', () => {
   const line = RP.addConstructionLine(0, 0, 100, 0);
   RP.Sketch.addConstraint(RP.sketch, 'fix', [line.p1.id]);
   const snap = RP.computeSnap(100, 0, { kind: 'point' });
-  const arc = RP.addConstructionArc(100, 0, 180, 60, { startSnap: snap });
+  const arc = RP.addConstructionSmooth(100, 0, 180, 60, { startSnap: snap });
+  arc.arc = arc.smooth;
   assert(arc.tangents.length === 1, 'tangent applied');
 
-  // Swing the line's far end up; the arc must follow and stay smooth.
+  // Swing the line's far end up; the curve must follow and stay smooth.
   RP.Sketch.dragPoint(RP.sketch, line.p2.id, 100, -40);
   RP.solveSketch();
 
@@ -403,10 +405,10 @@ check('an inferred tangent does not move the geometry already drawn', () => {
   const before = { x: RP.lines[0].x1, y: RP.lines[0].y1,
                    x2: RP.lines[0].x2, y2: RP.lines[0].y2 };
   const snap = RP.computeSnap(100, 0, { kind: 'point' });
-  RP.addConstructionArc(100, 0, 180, 60, { startSnap: snap });
+  RP.addConstructionSmooth(100, 0, 180, 60, { startSnap: snap });
 
   // Nothing pins this line, so the solver COULD have swung it to meet the
-  // arc. Inferring a constraint must not rearrange what is already there.
+  // curve. Inferring a constraint must not rearrange what is already there.
   assertClose(RP.lines[0].x1, before.x, 1e-6, 'start x held');
   assertClose(RP.lines[0].y1, before.y, 1e-6, 'start y held');
   assertClose(RP.lines[0].x2, before.x2, 1e-6, 'end x held');
@@ -417,7 +419,7 @@ check('the temporary pins used to steer the solve are not left behind', () => {
   const RP = fresh();
   const line = RP.addConstructionLine(0, 0, 100, 0);
   const snap = RP.computeSnap(100, 0, { kind: 'point' });
-  RP.addConstructionArc(100, 0, 180, 60, { startSnap: snap });
+  RP.addConstructionSmooth(100, 0, 180, 60, { startSnap: snap });
   const sk = RP.sketch;
   const fixes = RP.Sketch.constraintIds(sk).filter(id => sk.constraints[id].type === 'fix');
   assert(fixes.length === 0, 'expected no fix constraints, got ' + fixes.length);
@@ -427,7 +429,7 @@ check('deleting the line takes its tangent constraint with it', () => {
   const RP = fresh();
   const line = RP.addConstructionLine(0, 0, 100, 0);
   const snap = RP.computeSnap(100, 0, { kind: 'point' });
-  RP.addConstructionArc(100, 0, 180, 60, { startSnap: snap });
+  RP.addConstructionSmooth(100, 0, 180, 60, { startSnap: snap });
   assert(tangentsIn(RP).length === 1, 'tangent applied');
 
   RP.removeConstructionLine(line.line.id);

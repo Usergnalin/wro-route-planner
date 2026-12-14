@@ -11,7 +11,6 @@ RP.SEG_MODE_TELEPORT = 'teleport';
 RP.SEG_MODE_LINETRACE_DIST = 'linetrace_dist';
 RP.SEG_MODE_LINETRACE_JUNCT = 'linetrace_junct';
 RP.SEG_MODE_WALL_ALIGN = 'wall_align';
-RP.SEG_MODE_ARC = 'arc';
 
 // ---- Migration: old linear waypoints[] -> new nodes[]+segments[] ----
 RP.migrateRoute = function(route) {
@@ -157,7 +156,7 @@ RP.computeArcGeom = function(ax, ay, bx, by, sag) {
   return { cx: cx, cy: cy, radiusPx: R, sweepRad: sweep, a0: a0 };
 };
 
-// arcPolyline is gone — RP.Sketch.arcPoints draws from the arc entity.
+// arcPolyline is gone — RP.Sketch.smoothPoints draws from the curve entity.
 
 // The node/segment write path is gone. route.nodes / route.segments are
 // derived READ-ONLY views (js/model/route.js), so the old mutators —
@@ -269,16 +268,14 @@ RP.updateLayerList = function() {
   }
 
   // ---- Construction geometry (listed below routes) ----
-  // Lines and arcs are both just geometry here — the row only differs in
+  // Lines and curves are both just geometry here — the row only differs in
   // its label, so they share one builder.
   var geometry = RP.lines.map(function(l, i) {
-    return { view: l, name: 'Line ' + (i + 1), isArc: false };
-  }).concat(RP.arcs.map(function(a, i) {
-    return { view: a, name: 'Arc ' + (i + 1), isArc: true };
-  })).concat((RP.smooths || []).map(function(s, i) {
-    return { view: s, name: 'Smooth corner ' + (i + 1), isArc: false };
+    return { view: l, name: 'Line ' + (i + 1) };
+  }).concat((RP.smooths || []).map(function(s, i) {
+    return { view: s, name: 'Curve ' + (i + 1) };
   })).concat(RP.points.map(function(p, i) {
-    return { view: p, name: p.name || ('Point ' + (i + 1)), isArc: false };
+    return { view: p, name: p.name || ('Point ' + (i + 1)) };
   }));
 
   // ---- groups ----
@@ -384,7 +381,7 @@ RP.updateLayerList = function() {
     lh.textContent = 'Construction Geometry';
     el.appendChild(lh);
     for (var li = 0; li < geometry.length; li++) {
-      (function(line, name, isArc) {
+      (function(line, name) {
         var div = document.createElement('div');
         div.className = 'layer-item' + (RP.selectedLineId === line.id ? ' active' : '');
         div.dataset.geoId = line.id;   // scroll target for RP.focusGeometryInList
@@ -446,23 +443,9 @@ RP.updateLayerList = function() {
 
         div.appendChild(eye);
         div.appendChild(lbl);
-        if (isArc) {
-          var flip = document.createElement('button');
-          flip.className = 'layer-del-btn is-flip';
-          flip.innerHTML = RP.icon('reverse');
-          flip.title = 'Flip to the other side (the other arc through these points)';
-          flip.onclick = function(e) {
-            e.stopPropagation();
-            RP.pushHistory('Flip arc');
-            RP.flipArc(line.id);
-            RP.updateLayerList();
-            RP.render();
-          };
-          div.appendChild(flip);
-        }
         div.appendChild(del);
         el.appendChild(div);
-      })(geometry[li].view, geometry[li].name, geometry[li].isArc);
+      })(geometry[li].view, geometry[li].name);
     }
   }
 

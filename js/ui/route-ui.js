@@ -275,12 +275,6 @@ RP.routeHitTest = function(ix, iy) {
     var dSqL = RP.pointToSegDistSq(ix, iy, l.x1, l.y1, l.x2, l.y2);
     if (dSqL < bestGeoSq) { bestGeoSq = dSqL; bestGeo = l.id; }
   }
-  for (var k = 0; k < RP.arcs.length; k++) {
-    var arc = RP.arcs[k];
-    if (arc.visible === false) continue;
-    var dSqA = RP.arcHitDistSq(arc.id, ix, iy);
-    if (dSqA < bestGeoSq) { bestGeoSq = dSqA; bestGeo = arc.id; }
-  }
   var smr = RP.smooths || [];
   for (var q = 0; q < smr.length; q++) {
     if (smr[q].visible === false) continue;
@@ -305,7 +299,7 @@ RP.addGeometryToRoute = function(entityId) {
   RP.pushHistory('Add move');
   var where = RP.bestInsertionFor(route, entityId);
   // No explicit move type: addMove picks one the geometry can actually
-  // do (an arc entity must be driven as an arc).
+  // do (a curve must be driven as a curve).
   var el = RP.addMove(route.id, entityId, {
     index: where.index,
     flip: where.flip
@@ -937,9 +931,10 @@ RP.renderMoveParams = function(host, el) {
     var smg = RP.Sketch.smoothGeometry(sk, ent);
     var ppmS = RP.calibration ? RP.calibration.pixelsPerMm : 0;
     if (smg && ppmS) {
-      html += '<div class="sidebar-hint">Smooth corner: tightest radius <b>' + (smg.radius / ppmS).toFixed(0) +
+      html += '<div class="sidebar-hint">Curve: ' + Math.abs(smg.sweep * 180 / Math.PI).toFixed(1) + '°, ' +
+              (smg.ramp > 0 ? 'tightest radius' : 'radius') + ' <b>' + (smg.radius / ppmS).toFixed(0) +
               ' mm</b>, ramp ' + smg.ramp.toFixed(2) + ', length ' + (smg.length / ppmS).toFixed(0) +
-              ' mm. Shape it in Sketch mode (vertex, ramp).</div>';
+              ' mm. Shape it in Sketch mode (corner points, ramp).</div>';
     }
   }
   if (el.move === 'wall_align') {

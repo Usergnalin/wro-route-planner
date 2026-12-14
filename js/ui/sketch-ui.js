@@ -54,8 +54,8 @@ RP.toggleSketchSelection = function(id, additive) {
   else RP.sketchSelection.push(id);
 };
 
-// Distinct points belonging to visible geometry. Arc centres are included
-// because dragging the centre is how an arc is reshaped.
+// Distinct points belonging to visible geometry. Curve corner points are
+// included because dragging them is how a curve is reshaped.
 RP.sketchPoints = function() {
   var out = [], seen = {};
   function add(id, x, y) {
@@ -69,13 +69,6 @@ RP.sketchPoints = function() {
     add(l.p1, l.x1, l.y1);
     add(l.p2, l.x2, l.y2);
   }
-  for (var j = 0; j < RP.arcs.length; j++) {
-    var arc = RP.arcs[j];
-    if (arc.visible === false) continue;
-    add(arc.p1, arc.x1, arc.y1);
-    add(arc.p2, arc.x2, arc.y2);
-    add(arc.center, arc.cx, arc.cy);
-  }
   var sms = RP.smooths || [];
   for (var m = 0; m < sms.length; m++) {
     var smv = sms[m];
@@ -83,6 +76,7 @@ RP.sketchPoints = function() {
     add(smv.p1, smv.x1, smv.y1);
     add(smv.p2, smv.x2, smv.y2);
     add(smv.vertex, smv.vx, smv.vy);
+    if (smv.vertex2 != null) add(smv.vertex2, smv.v2x, smv.v2y);
   }
   for (var k = 0; k < RP.points.length; k++) {
     var sp = RP.points[k];
@@ -92,23 +86,9 @@ RP.sketchPoints = function() {
   return out;
 };
 
-// Distance test against an arc, using its render polyline so it reuses the
+// Distance test against a curve, using its render polyline so it reuses the
 // same point-to-segment maths as lines. Takes an ENTITY ID so both the
 // sketch-mode and route-mode hit tests can share it.
-RP.arcHitDistSq = function(arcEntityId, ix, iy) {
-  var ent = RP.sketch && RP.sketch.entities[arcEntityId];
-  if (!ent || ent.type !== 'arc') return Infinity;
-  var pts = RP.Sketch.arcPoints(RP.sketch, ent, 24);
-  if (pts.length < 2) return Infinity;
-  var best = Infinity;
-  for (var i = 0; i < pts.length - 1; i++) {
-    var d = RP.pointToSegDistSq(ix, iy, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
-    if (d < best) best = d;
-  }
-  return best;
-};
-
-// Same for a smooth corner, along its own curve.
 RP.smoothHitDistSq = function(smoothEntityId, ix, iy) {
   var ent = RP.sketch && RP.sketch.entities[smoothEntityId];
   if (!ent || ent.type !== 'smooth') return Infinity;
@@ -123,11 +103,10 @@ RP.smoothHitDistSq = function(smoothEntityId, ix, iy) {
 };
 
 // Distance from a point to whatever geometry an element references —
-// straight for lines, along the curve for arcs.
+// straight for lines, along the curve for curves.
 RP.entityDistSq = function(sk, entityId, ix, iy) {
   var ent = sk && sk.entities[entityId];
   if (!ent) return Infinity;
-  if (ent.type === 'arc') return RP.arcHitDistSq(entityId, ix, iy);
   if (ent.type === 'smooth') return RP.smoothHitDistSq(entityId, ix, iy);
   var a = sk.entities[ent.p1], b = sk.entities[ent.p2];
   if (!a || !b) return Infinity;
@@ -155,15 +134,6 @@ RP.sketchHitTest = function(ix, iy) {
       bestLine = { kind: 'line', id: l.id };
     }
   }
-  for (var k = 0; k < RP.arcs.length; k++) {
-    var arc = RP.arcs[k];
-    if (arc.visible === false) continue;
-    var aSq = RP.arcHitDistSq(arc.id, ix, iy);
-    if (aSq < threshSq && aSq < bestLineD) {
-      bestLineD = aSq;
-      bestLine = { kind: 'arc', id: arc.id };
-    }
-  }
   var smh = RP.smooths || [];
   for (var q = 0; q < smh.length; q++) {
     if (smh[q].visible === false) continue;
@@ -182,45 +152,34 @@ RP.sketchHitTest = function(ix, iy) {
 RP.constraintRefsFor = function(type) {
   var sk = RP.sketch;
   if (!sk) return null;
-  var pts = [], lns = [], arcs = [], sms = [];
+  var pts = [], lns = [], sms = [];
   for (var i = 0; i < RP.sketchSelection.length; i++) {
     var e = sk.entities[RP.sketchSelection[i]];
     if (!e) continue;
     if (e.type === 'point') pts.push(e.id);
     else if (e.type === 'line') lns.push(e.id);
-    else if (e.type === 'arc') arcs.push(e.id);
     else if (e.type === 'smooth') sms.push(e.id);
   }
-  // Smooth corners take only their own constraints
+  // Curves take only their own constraints
   if (sms.length) {
     if (type === 'point_on_smooth')
-      return (pts.length === 1 && sms.length === 1 && !lns.length && !arcs.length) ? [pts[0], sms[0]] : null;
+      return (pts.length === 1 && sms.length === 1 && !lns.length) ? [pts[0], sms[0]] : null;
     if (type === 'smooth_radius')
-      return (sms.length === 1 && !pts.length && !lns.length && !arcs.length) ? sms : null;
+      return (sms.length === 1 && !pts.length && !lns.length) ? sms : null;
+    if (type === 'smooth_tangent')
+      return (lns.length === 1 && sms.length === 1 && !pts.length) ? [lns[0], sms[0]] : null;
+    if (type === 'smooth_equal')
+      return (sms.length === 2 && !pts.length && !lns.length) ? sms : null;
     return null;
   }
-  switch (type) {
-    case 'point_on_arc':
-      return (pts.length === 1 && arcs.length === 1) ? [pts[0], arcs[0]] : null;
-    case 'radius':
-      return (arcs.length === 1 && pts.length === 0 && lns.length === 0) ? arcs : null;
-    case 'tangent':
-      return (lns.length === 1 && arcs.length === 1 && pts.length === 0)
-        ? [lns[0], arcs[0]] : null;
-    case 'equal':
-      // Same type only: a line's length and an arc's radius are not the
-      // same kind of quantity, so pairing them means nothing.
-      if (lns.length === 2 && arcs.length === 0 && pts.length === 0) return lns;
-      if (arcs.length === 2 && lns.length === 0 && pts.length === 0) return arcs;
-      return null;
-  }
-  if (arcs.length) return null;   // the remaining types do not accept arcs
   switch (type) {
     case 'coincident':
       return (pts.length === 2 && lns.length === 0) ? pts : null;
     case 'point_on_line':
     case 'point_line_distance':
       return (pts.length === 1 && lns.length === 1) ? [pts[0], lns[0]] : null;
+    case 'equal':
+      return (lns.length === 2 && pts.length === 0) ? lns : null;
     case 'horizontal':
     case 'vertical':
       return (lns.length === 1 && pts.length === 0) ? lns : null;
@@ -239,8 +198,8 @@ RP.constraintRefsFor = function(type) {
 
 // FreeCAD-style merged entry points. One button and one key stand in for a
 // family of constraints, dispatched on whatever happens to be selected —
-// "coincident" joins two points, sticks a point to a line, or a point to an
-// arc; "dimension" is length, gap-to-a-line, radius, or angle between two
+// "coincident" joins two points, sticks a point to a line, or a point to a
+// curve; "dimension" is length, gap-to-a-line, radius, or angle between two
 // lines. Only the ENTRY POINT is shared: the solver, the saved file, and
 // the constraint list all still deal in the specific type, so nothing
 // downstream (or in any existing caller) has to know these groups exist.
@@ -256,9 +215,13 @@ RP.constraintRefsFor = function(type) {
 // two heads above — instead it picks whichever the line is already
 // closer to. Nobody selects a mostly-vertical line hoping to snap it flat.
 RP.CONSTRAINT_MERGED = {
-  coincident: ['coincident', 'point_on_line', 'point_on_arc', 'point_on_smooth'],
-  distance:   ['distance', 'point_line_distance', 'radius', 'smooth_radius', 'angle'],
-  align:      ['horizontal', 'vertical']
+  coincident: ['coincident', 'point_on_line', 'point_on_smooth'],
+  distance:   ['distance', 'point_line_distance', 'smooth_radius', 'angle'],
+  align:      ['horizontal', 'vertical'],
+  // A line and a curve; at a shared end applyConstraint makes it the corner
+  // point on the line instead.
+  tangent:    ['smooth_tangent'],
+  equal:      ['equal', 'smooth_equal']
 };
 
 // The concrete constraint a merged type means for the current selection.
@@ -292,10 +255,6 @@ RP.measureConstraint = function(type, refs) {
     var d = RP.Sketch.perpDistance(sk, refs[0], refs[1]);
     return d === null ? 0 : d;
   }
-  if (type === 'radius') {
-    var ag = RP.Sketch.arcGeometry(sk, sk.entities[refs[0]]);
-    return ag ? ag.radius : 0;
-  }
   if (type === 'smooth_radius') {
     var sg = RP.Sketch.smoothGeometry(sk, sk.entities[refs[0]]);
     return sg ? sg.radius : 0;
@@ -324,8 +283,7 @@ RP.measureConstraint = function(type, refs) {
 
 // px <-> mm, radians <-> degrees
 function isLengthConstraint(type) {
-  return type === 'distance' || type === 'point_line_distance' || type === 'radius' ||
-         type === 'smooth_radius';
+  return type === 'distance' || type === 'point_line_distance' || type === 'smooth_radius';
 }
 RP.constraintToDisplay = function(type, v) {
   if (isLengthConstraint(type)) return RP.calibration ? v / RP.calibration.pixelsPerMm : v;
@@ -352,17 +310,16 @@ RP.formatConstraintValue = function(c) {
 // displayValue omitted -> measure the current geometry.
 // A user-added constraint that conflicts is KEPT (and shown red) so the
 // conflict is visible and fixable; only auto-constraints roll back.
-// The arc endpoint that already sits on one of the line's ends, or null.
-// Two entities joined at a point can use the endpoint form of tangency,
-// which is far better behaved than the centre-offset form.
-RP.sharedTangentPoint = function(lineId, arcId) {
+// Whichever of the curve's ends already sits on one of the line's ends, or
+// null. Joined there, tangency is tangency AT that end.
+RP.sharedTangentEnd = function(lineId, curveId) {
   var sk = RP.sketch;
-  var line = sk.entities[lineId], arc = sk.entities[arcId];
-  if (!line || !arc) return null;
+  var line = sk.entities[lineId], cv = sk.entities[curveId];
+  if (!line || !cv) return null;
   var find = RP.Sketch.coincidenceClusters(sk);
   var ends = [line.p1, line.p2].map(find);
-  if (ends.indexOf(find(arc.p1)) >= 0) return arc.p1;
-  if (ends.indexOf(find(arc.p2)) >= 0) return arc.p2;
+  if (ends.indexOf(find(cv.p1)) >= 0) return cv.p1;
+  if (ends.indexOf(find(cv.p2)) >= 0) return cv.p2;
   return null;
 };
 
@@ -371,12 +328,11 @@ RP.applyConstraint = function(type, displayValue) {
   var refs = RP.constraintRefsFor(type);
   if (!refs) return { ok: false, message: 'Selection does not fit "' + type + '"' };
 
-  // Upgrade a plain tangent to endpoint tangency when the two already
-  // meet. Same intent, but it drops the captured side that otherwise
-  // stops the arc ever flipping — see the constraint's own comment.
-  if (type === 'tangent') {
-    var atPt = RP.sharedTangentPoint(refs[0], refs[1]);
-    if (atPt != null) { type = 'tangent_at'; refs = [refs[0], refs[1], atPt]; }
+  // Tangency where the two already meet is tangency at that end: simpler
+  // and better behaved than touching somewhere along the curve.
+  if (type === 'smooth_tangent') {
+    var atEnd = RP.sharedTangentEnd(refs[0], refs[1]);
+    if (atEnd != null) { type = 'smooth_tangent_at'; refs = [refs[0], refs[1], atEnd]; }
   }
   var def = RP.Sketch.constraintDefs[type];
   var value;
@@ -457,11 +413,6 @@ RP.buildAnnotations = function() {
     if (l.visible === false) continue;
     if (l.label) ensure(l.id).label = l.label;
   }
-  for (var j = 0; j < RP.arcs.length; j++) {
-    var arc = RP.arcs[j];
-    if (arc.visible === false) continue;
-    if (arc.label) ensure(arc.id).label = arc.label;
-  }
   (RP.smooths || []).forEach(function(smv) {
     if (smv.visible !== false && smv.label) ensure(smv.id).label = smv.label;
   });
@@ -472,14 +423,14 @@ RP.buildAnnotations = function() {
     if (!RP.Sketch.constraintDefs[c.type]) continue;
     // A driving dimension bolds the readout that is already there rather
     // than adding a second overlapping one: distance drives a line's
-    // length, radius drives an arc's radius.
+    // length, a curve's radius its radius.
     if (c.type === 'distance' && c.refs.length === 1 && ann[c.refs[0]]) {
       var a = ensure(c.refs[0]);
       a.bold = true;
       a.driverId = c.id;
       continue;
     }
-    if (c.type === 'radius' && ann[c.refs[0]]) {
+    if (c.type === 'smooth_radius' && ann[c.refs[0]]) {
       var ar = ensure(c.refs[0]);
       ar.bold = true;
       ar.driverId = c.id;
@@ -527,12 +478,13 @@ RP.drawConstraintIcon = function(ctx, type, x, y, size, color) {
       ctx.moveTo(x - h, y + h); ctx.lineTo(x + h * 0.6, y - h); ctx.stroke();
       break;
     case 'equal':
+    case 'smooth_equal':
       ctx.moveTo(x - h, y - h * 0.4); ctx.lineTo(x + h, y - h * 0.4);
       ctx.moveTo(x - h, y + h * 0.4); ctx.lineTo(x + h, y + h * 0.4);
       ctx.stroke();
       break;
-    case 'tangent':
-    case 'tangent_at':
+    case 'smooth_tangent':
+    case 'smooth_tangent_at':
       // A circle resting on a line, which is what tangency looks like.
       ctx.moveTo(x - h, y + h * 0.75); ctx.lineTo(x + h, y + h * 0.75); ctx.stroke();
       ctx.beginPath();
@@ -613,23 +565,16 @@ RP.drawSketchOverlay = function(ctx) {
       tx = dx / len; ty = dy / len;
       nx = -ty; ny = tx;
       if (ny > 0) { nx = -nx; ny = -ny; }   // keep annotations above the line
-    } else if (e.type === 'arc') {
-      var apts = RP.Sketch.arcPoints(sk, e, 16);
-      if (apts.length < 2) continue;
-      var mid = apts[Math.floor(apts.length / 2)];
-      ax = mid.x; ay = mid.y;
-      var ac = sk.entities[e.center];
-      var rl = Math.hypot(ax - ac.x, ay - ac.y) || 1;
-      nx = (ax - ac.x) / rl; ny = (ay - ac.y) / rl;   // outward from the centre
-      tx = -ny; ty = nx;
     } else if (e.type === 'smooth') {
       var spts = RP.Sketch.smoothPoints(sk, e, 16);
       if (spts.length < 2) continue;
       var smid = spts[Math.floor(spts.length / 2)];
       ax = smid.x; ay = smid.y;
-      var vtx = sk.entities[e.vertex];
-      var vl = Math.hypot(vtx.x - ax, vtx.y - ay) || 1;
-      nx = (vtx.x - ax) / vl; ny = (vtx.y - ay) / vl;   // towards the vertex: the outside of the turn
+      // Towards the corner point(s): the outside of the turn
+      var vtx = sk.entities[e.vertex], vtx2 = e.vertex2 != null ? sk.entities[e.vertex2] : vtx;
+      var ox = (vtx.x + vtx2.x) / 2, oy = (vtx.y + vtx2.y) / 2;
+      var vl = Math.hypot(ox - ax, oy - ay) || 1;
+      nx = (ox - ax) / vl; ny = (oy - ay) / vl;
       tx = -ny; ty = nx;
     } else if (e.type === 'point') {
       ax = e.x; ay = e.y;
@@ -706,12 +651,15 @@ RP.CONSTRAINT_ICON_SVG = {
                  '<svg viewBox="0 0 16 16"><line x1="2" y1="13" x2="14" y2="13"/>' +
                  '<line x1="8" y1="13" x2="8" y2="6"/>' +
                  '<circle cx="8" cy="4" r="2" fill="currentColor" stroke="none"/></svg>',
-  point_on_arc:  '<svg viewBox="0 0 16 16"><path d="M2 12 A 7 7 0 0 1 14 12" fill="none"/>' +
+  point_on_smooth: '<svg viewBox="0 0 16 16"><path d="M2 12 A 7 7 0 0 1 14 12" fill="none"/>' +
                  '<circle cx="8" cy="5" r="2" fill="currentColor" stroke="none"/></svg>',
-  radius:        '<svg viewBox="0 0 16 16"><path d="M2 12 A 7 7 0 0 1 14 12" fill="none"/>' +
+  smooth_radius: '<svg viewBox="0 0 16 16"><path d="M2 12 A 7 7 0 0 1 14 12" fill="none"/>' +
                  '<line x1="8" y1="12" x2="13" y2="8"/></svg>',
   equal:         '<svg viewBox="0 0 16 16"><path d="M3 6h10M3 10h10"/></svg>',
-  tangent_at:    '<svg viewBox="0 0 16 16"><circle cx="8" cy="9" r="4.5"/>' +
+  smooth_equal:  '<svg viewBox="0 0 16 16"><path d="M3 6h10M3 10h10"/></svg>',
+  smooth_tangent: '<svg viewBox="0 0 16 16"><circle cx="8" cy="10" r="4.5"/>' +
+                 '<line x1="1" y1="4" x2="15" y2="4"/></svg>',
+  smooth_tangent_at: '<svg viewBox="0 0 16 16"><circle cx="8" cy="9" r="4.5"/>' +
                  '<path d="M1 14h14"/><circle cx="8" cy="14" r="1.6" fill="currentColor"/></svg>',
   tangent:       '<svg viewBox="0 0 16 16"><circle cx="8" cy="10" r="4.5"/>' +
                  '<line x1="1" y1="4" x2="15" y2="4"/></svg>'
@@ -730,9 +678,8 @@ RP.constraintSummary = function(c) {
   return label;
 };
 
-// Right panel: actions for the selected geometry. Currently that means
-// flipping an arc, which is the one thing about an arc the solver cannot
-// do for you.
+// Right panel: actions for the selected geometry - the drive axis's
+// direction, and a curve's ramp and corner points.
 RP.updateGeometryDetail = function() {
   var section = document.getElementById('geometry-detail-section');
   var host = document.getElementById('geometry-detail');
@@ -768,8 +715,9 @@ RP.updateGeometryDetail = function() {
     return;
   }
 
-  // A smooth corner: its ramp, the one thing about its shape that is not a
-  // point you can drag. Picked with either the Constrain or Select tool.
+  // A curve: its ramp, the one thing about its shape that is not a point
+  // you can drag, and one or two corner points. Picked with either the
+  // Constrain or Select tool.
   var smSel = (sel && sel.type === 'smooth') ? sel : null;
   if (!smSel && sk && !RP.sketchSelection.length && RP.selectedLineId != null) {
     var picked = sk.entities[RP.selectedLineId];
@@ -781,46 +729,49 @@ RP.updateGeometryDetail = function() {
     return;
   }
 
-  var show = (RP.editMode !== 'route') && sel && sel.type === 'arc';
-  section.style.display = show ? '' : 'none';
-  if (!show) { host.innerHTML = ''; return; }
-
-  var g = RP.Sketch.arcGeometry(sk, sel);
-  host.innerHTML =
-    '<div class="ap-row"><span>Arc radius</span><span>' +
-      (g ? RP.constructionLabel(0, 0, g.radius, 0) : '-') + '</span></div>' +
-    '<div class="ap-actions"><button id="geo-flip-arc" class="sidebar-small-btn">' + RP.icon('reverse') + 'Flip to other side</button></div>' +
-    '<div class="sidebar-hint">Two points bound two arcs; this picks the other one. ' +
-    'No amount of dragging can do it.</div>';
-
-  var btn = document.getElementById('geo-flip-arc');
-  if (btn) btn.addEventListener('click', function() {
-    RP.pushHistory('Flip arc');
-    RP.flipArc(sel.id);
-    RP.refreshSketchUI();
-  });
+  section.style.display = 'none';
+  host.innerHTML = '';
 };
 
-// Right panel for a smooth corner: ramp (slider + number), and what it
-// gives - turn, tightest radius, length. Dragging the slider updates the
-// curve live; letting go makes it one undo step.
+// Right panel for a curve: ramp (slider + number), what it gives - turn,
+// radius, length - and one or two corner points. Dragging the slider
+// updates the curve live; letting go makes it one undo step.
 RP.renderSmoothDetail = function(host, sm) {
   var sk = RP.sketch;
   var g = RP.Sketch.smoothGeometry(sk, sm);
   var f = RP.Sketch.smoothRamp(sm);
+  var two = sm.vertex2 != null;
+  var canJoin = two && g && Math.abs(g.sweep) < RP.CURVE_JOIN_BELOW;
   function mm(px) { return RP.constructionLabel(0, 0, px, 0); }
   host.innerHTML =
     '<label class="ap-row"><span>Ramp</span>' +
       '<input type="number" id="geo-smooth-ramp" min="0" max="1" step="0.05" value="' + f.toFixed(2) + '"></label>' +
     '<input type="range" id="geo-smooth-ramp-slider" min="0" max="1" step="0.05" value="' + f + '" ' +
-      'style="width:100%;margin:2px 0 8px" title="0 = constant radius ... 1 = all ramp">' +
+      'style="width:100%;margin:2px 0 8px" title="0 = an arc ... 1 = all ramp">' +
     '<div class="ap-row"><span>Turn</span><span id="geo-smooth-turn">' +
       (g ? Math.abs(g.sweep * 180 / Math.PI).toFixed(1) + '°' : '-') + '</span></div>' +
-    '<div class="ap-row"><span>Tightest radius</span><span id="geo-smooth-r">' + (g ? mm(g.radius) : '-') + '</span></div>' +
+    '<div class="ap-row"><span>' + (f > 0 ? 'Tightest radius' : 'Radius') + '</span><span id="geo-smooth-r">' +
+      (g ? mm(g.radius) : '-') + '</span></div>' +
     '<div class="ap-row"><span>Length</span><span id="geo-smooth-len">' + (g ? mm(g.length) : '-') + '</span></div>' +
+    '<div class="ap-actions"><button id="geo-curve-corners" class="sidebar-small-btn"' +
+      (canJoin || two === false ? '' : ' disabled') + '>' +
+      (two ? 'One corner point' : 'Two corner points') + '</button></div>' +
     '<div class="sidebar-hint">Ramp is the share of the turn spent easing in and out: ' +
-    '1 = all ramp (smoothest), 0 = constant radius. The ends and the vertex stay put; ' +
-    'drag the vertex to change the corner itself.</div>';
+    '0 = an arc, 1 = all ramp (smoothest). The ends and corner points stay put; ' +
+    'drag a corner point to change the curve itself. ' +
+    (two ? 'Two corner points: the curve is split half way round, so it can turn past 180° ' +
+           '(a U-turn) and the edge between them is its middle tangent. ' +
+           (canJoin ? '' : 'Back to one corner point only under ' + Math.round(RP.CURVE_JOIN_BELOW * 180 / Math.PI) + '°.')
+         : 'One corner point: where its start and end tangents cross. ' +
+           'Two lets it turn past 180°.') + '</div>';
+
+  var cornersBtn = document.getElementById('geo-curve-corners');
+  if (cornersBtn) cornersBtn.addEventListener('click', function() {
+    RP.pushHistory(two ? 'Curve: one corner point' : 'Curve: two corner points');
+    var ok = two ? RP.joinCurve(sm.id) : RP.splitCurve(sm.id);
+    if (!ok) RP.undoStack.pop();
+    RP.refreshSketchUI();
+  });
 
   var slider = document.getElementById('geo-smooth-ramp-slider');
   var num = document.getElementById('geo-smooth-ramp');
@@ -840,7 +791,7 @@ RP.renderSmoothDetail = function(host, sm) {
     // Undo has to capture the ramp from BEFORE any live preview
     RP.setSmoothRamp(sm.id, from);
     if (Math.abs(to - from) < 1e-9) { RP.refreshSketchUI(); return; }
-    RP.pushHistory('Smooth corner ramp');
+    RP.pushHistory('Curve ramp');
     RP.setSmoothRamp(sm.id, to);
     RP.refreshSketchUI();
   }

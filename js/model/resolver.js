@@ -41,7 +41,7 @@ RP.resolveRoute = function(route) {
   for (var i = 0; i < moves.length; i++) {
     var mv = moves[i];
     var ent = sk.entities[mv.entityId];
-    if (!ent || (ent.type !== 'line' && ent.type !== 'arc' && ent.type !== 'smooth')) {
+    if (!ent || (ent.type !== 'line' && ent.type !== 'smooth')) {
       return {
         ok: false, code: 'MISSING_GEOMETRY',
         message: 'Move ' + (i + 1) + ' references missing geometry',
@@ -120,7 +120,7 @@ RP.routeBreaks = function(route) {
   for (var i = 0; i < moves.length; i++) {
     var mv = moves[i];
     var ent = sk.entities[mv.entityId];
-    if (!ent || (ent.type !== 'line' && ent.type !== 'arc' && ent.type !== 'smooth')) { prev = null; continue; }
+    if (!ent || (ent.type !== 'line' && ent.type !== 'smooth')) { prev = null; continue; }
     var ends = RP.moveEndpoints(sk, mv);
     var pa = ends && sk.entities[ends.entry], pb = ends && sk.entities[ends.exit];
     if (!pa || !pb) { prev = null; continue; }
@@ -190,39 +190,23 @@ RP.resolveTimeline = function(route) {
     var backward = !!el.reverse;
     var move = el.move || RP.MOVE_FORWARD;
 
-    if (move === RP.MOVE_TELEPORT) return { entry: null, exit: null, arc: null };
-
-    if (rel.entity.type === 'arc') {
-      var g = RP.Sketch.arcGeometry(sk, rel.entity);
-      if (g) {
-        // Sweep is stored against p1->p2, so traversing the other way
-        // negates it. Tangent = radius rotated ±90° by the sweep sign.
-        var sweep = el.flip ? -g.sweep : g.sweep;
-        var ss = sweep >= 0 ? 1 : -1;
-        var velStart = RP.toDeg(Math.atan2(ss * (rel.a.x - g.cx), ss * (-(rel.a.y - g.cy))));
-        var velEnd   = RP.toDeg(Math.atan2(ss * (rel.b.x - g.cx), ss * (-(rel.b.y - g.cy))));
-        var nose = !backward;
-        return {
-          entry: nose ? velStart : (velStart + 180) % 360,
-          exit:  nose ? velEnd   : (velEnd + 180) % 360,
-          arc: { sweepDeg: sweep * 180 / Math.PI, radiusPx: g.radius, noseFirst: nose }
-        };
-      }
-    }
+    if (move === RP.MOVE_TELEPORT) return { entry: null, exit: null };
 
     if (rel.entity.type === 'smooth') {
       var sg = RP.Sketch.smoothGeometry(sk, rel.entity);
-      var vtx = sk.entities[rel.entity.vertex];
-      if (sg && vtx) {
-        // Its end tangents run through the vertex: entry -> vertex -> exit.
-        var vIn = RP.toDeg(RP.angleRad(rel.a.x, rel.a.y, vtx.x, vtx.y));
-        var vOut = RP.toDeg(RP.angleRad(vtx.x, vtx.y, rel.b.x, rel.b.y));
+      // Its end tangents run through the corner point next to each end:
+      // entry -> first corner ... last corner -> exit (in travel order).
+      var ent = rel.entity;
+      var cIn = sk.entities[el.flip ? (ent.vertex2 != null ? ent.vertex2 : ent.vertex) : ent.vertex];
+      var cOut = sk.entities[el.flip ? ent.vertex : (ent.vertex2 != null ? ent.vertex2 : ent.vertex)];
+      if (sg && cIn && cOut) {
+        var vIn = RP.toDeg(RP.angleRad(rel.a.x, rel.a.y, cIn.x, cIn.y));
+        var vOut = RP.toDeg(RP.angleRad(cOut.x, cOut.y, rel.b.x, rel.b.y));
         var sweepS = el.flip ? -sg.sweep : sg.sweep;
         var noseS = !backward;
         return {
           entry: noseS ? vIn : (vIn + 180) % 360,
           exit:  noseS ? vOut : (vOut + 180) % 360,
-          arc: null,
           smooth: { sweepDeg: sweepS * 180 / Math.PI, radiusPx: sg.radius,
                     lengthPx: sg.length, ramp: sg.ramp, noseFirst: noseS }
         };
@@ -233,7 +217,7 @@ RP.resolveTimeline = function(route) {
                      : RP.toDeg(RP.angleRad(rel.a.x, rel.a.y, rel.b.x, rel.b.y));
     // wall_align ends square to the wall it found, whatever it started as.
     var exit = (move === RP.MOVE_WALL_ALIGN) ? (Math.round(h / 90) * 90 % 360) : h;
-    return { entry: h, exit: exit, arc: null };
+    return { entry: h, exit: exit };
   }
 
   var items = [];
@@ -247,7 +231,7 @@ RP.resolveTimeline = function(route) {
       items.push({
         kind: 'move', action: act, entity: rel.entity,
         a: rel.a, b: rel.b,
-        entryHeading: hd.entry, exitHeading: hd.exit, arc: hd.arc, smooth: hd.smooth || null
+        entryHeading: hd.entry, exitHeading: hd.exit, smooth: hd.smooth || null
       });
     } else if (RP.isTurnAction(act)) {
       items.push({ kind: 'turn', action: act });

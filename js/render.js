@@ -87,44 +87,7 @@ RP.render = function() {
     // laid out together by RP.drawSketchOverlay so they cannot overlap.
   }
 
-  // --- Draw construction arcs ---
-  for (var ai = 0; ai < RP.arcs.length; ai++) {
-    var arc = RP.arcs[ai];
-    if (arc.visible === false) continue;
-    if (inRouteMode && routeRefs[arc.id]) continue;
-    var arcSel = RP.selectedLineId === arc.id ||
-                 (RP.isSketchSelected ? RP.isSketchSelected(arc.id) : false);
-    var arcHover = RP.hoverGeoId === arc.id;
-    var arcColor = arcSel ? '#ffee44'
-                          : (arcHover ? RP.HOVER_GEO_COLOR
-                          : (inRouteMode ? 'rgba(90,150,90,0.45)'
-                                         : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#44ff44')));
-    if (arc.role === RP.OBSTACLE_ROLE && !arcSel && !arcHover) {
-      arcColor = inRouteMode ? 'rgba(255,90,90,0.55)' : '#ff5a5a';
-    }
-    var apts = RP.Sketch.arcPoints(RP.sketch, RP.sketch.entities[arc.id], 48);
-    if (apts.length < 2) continue;
-    ctx.strokeStyle = arcColor;
-    ctx.lineWidth = (arcHover ? 4.5 : (arcSel ? 3 : 2)) / RP.scale;
-    ctx.setLineDash([6 / RP.scale, 4 / RP.scale]);
-    ctx.beginPath();
-    ctx.moveTo(apts[0].x, apts[0].y);
-    for (var api = 1; api < apts.length; api++) ctx.lineTo(apts[api].x, apts[api].y);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    // Centre tick, so it is obvious the centre is draggable geometry.
-    if (!inRouteMode) {
-      ctx.strokeStyle = 'rgba(160,200,255,0.6)';
-      ctx.lineWidth = 1 / RP.scale;
-      var tk = 4 / RP.scale;
-      ctx.beginPath();
-      ctx.moveTo(arc.cx - tk, arc.cy); ctx.lineTo(arc.cx + tk, arc.cy);
-      ctx.moveTo(arc.cx, arc.cy - tk); ctx.lineTo(arc.cx, arc.cy + tk);
-      ctx.stroke();
-    }
-  }
-
-  // --- Draw construction smooth corners ---
+  // --- Draw construction curves (arcs and smooth corners) ---
   var smList = RP.smooths || [];
   for (var smi = 0; smi < smList.length; smi++) {
     var smc = smList[smi];
@@ -140,14 +103,16 @@ RP.render = function() {
     if (smc.role === RP.OBSTACLE_ROLE && !smSel && !smHover) {
       smColor = inRouteMode ? 'rgba(255,90,90,0.55)' : '#ff5a5a';
     }
-    // The tangent legs to the vertex, faint, so it is obvious the vertex is
-    // the handle that shapes it.
+    // The tangents through the corner point(s), faint, so it is obvious
+    // the corner points are the handles that shape it.
     if (!inRouteMode) {
       ctx.strokeStyle = 'rgba(160,200,255,0.45)';
       ctx.lineWidth = 1 / RP.scale;
       ctx.setLineDash([3 / RP.scale, 3 / RP.scale]);
       ctx.beginPath();
-      ctx.moveTo(smc.x1, smc.y1); ctx.lineTo(smc.vx, smc.vy); ctx.lineTo(smc.x2, smc.y2);
+      ctx.moveTo(smc.x1, smc.y1); ctx.lineTo(smc.vx, smc.vy);
+      if (smc.vertex2 != null) ctx.lineTo(smc.v2x, smc.v2y);
+      ctx.lineTo(smc.x2, smc.y2);
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -273,8 +238,7 @@ RP.render = function() {
       var isTeleport  = sMode === RP.SEG_MODE_TELEPORT;
       var isLineTrace = sMode === RP.SEG_MODE_LINETRACE_DIST || sMode === RP.SEG_MODE_LINETRACE_JUNCT;
       var isWallAlign = sMode === RP.SEG_MODE_WALL_ALIGN;
-      var isSmooth = seg.entityType === 'smooth';
-      var isArc = seg.entityType === 'arc' || isSmooth;   // drawn along its curve either way
+      var isArc = seg.entityType === 'smooth';   // a curve: drawn along it
       // Segment ids ARE move-action ids, so the route-mode selection lines up
       // with the derived segment view directly.
       var isSegSel = inRouteMode && r.id === RP.activeRouteId &&
@@ -287,12 +251,10 @@ RP.render = function() {
         // a reversing arc looked identical to a forward one.
         : (isTeleport ? teleColor : (isLineTrace ? ltColor : (isWallAlign ? waColor : (isBack ? revColor : baseColor))));
 
-      // Arc render polyline (matches the generated turn_arc geometry)
+      // Curve render polyline (the same shape the robot's curve() drives)
       var arcRenderPts = null;
       if (isArc) {
-        arcRenderPts = isSmooth
-          ? RP.Sketch.smoothPoints(RP.sketch, RP.sketch.entities[seg.entityId], 48)
-          : RP.Sketch.arcPoints(RP.sketch, RP.sketch.entities[seg.entityId], 48);
+        arcRenderPts = RP.Sketch.smoothPoints(RP.sketch, RP.sketch.entities[seg.entityId], 48);
         // Points come back in stored p1->p2 order; put them in travel order
         // so the direction chevron points the right way.
         if (seg.flip) arcRenderPts = arcRenderPts.slice().reverse();
@@ -380,9 +342,8 @@ RP.render = function() {
           ctx.closePath();
           ctx.fill();
         }
-        // The sagitta bulge handle is gone. An arc's shape is now changed by
-        // dragging its centre point in Sketch mode, or by constraining its
-        // radius — there is nothing route-side left to drag.
+        // A curve's shape is changed by dragging its corner points in Sketch
+        // mode, or by constraining its radius — nothing route-side to drag.
         continue; // skip the straight-segment decorations below
       }
 

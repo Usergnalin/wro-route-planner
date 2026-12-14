@@ -49,7 +49,7 @@ check('sketch layer is present and wired up', () => {
                    'distance', 'angle', 'fix']) {
     assert(!!RP.Sketch.constraintDefs[t], 'constraint "' + t + '" not registered');
   }
-  assert(!!RP.Sketch.entityDefs.arc, 'arc entity equations not registered');
+  assert(!!RP.Sketch.entityDefs.smooth, 'curve entity equations not registered');
 });
 
 check('existing app surface still intact', () => {

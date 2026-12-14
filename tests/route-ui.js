@@ -584,13 +584,14 @@ check('a move knows its own length in mm', () => {
   assertClose(RP.moveLengthMm(m), 200, 1e-9, '400px at 2px/mm');
 });
 
-check('moveLengthMm measures an arc along its curve, not its chord', () => {
+check('moveLengthMm measures a curve along its length, not its chord', () => {
   const RP = fresh();
-  const arc = RP.addConstructionArc(0, 0, 400, 0, { sagitta: 100 });
+  const arc = RP.addConstructionSmooth(0, 0, 400, 0, {});
   RP.setEditMode('route');
-  const m = RP.addMove(RP.getActiveRoute().id, arc.arc.id, { move: 'arc' });
+  const m = RP.addMove(RP.getActiveRoute().id, arc.smooth.id, { move: 'smooth' });
   const len = RP.moveLengthMm(m);
-  assert(len > 200, 'an arc is longer than its 200mm chord, got ' + len);
+  // a 90 degree arc over a 400px (200mm) chord: radius 141.4mm, length 222mm
+  assertClose(len, Math.PI / 2 * 100 * Math.SQRT2, 1e-6, 'along the arc');
 });
 
 check('moveLengthMm declines rather than guessing without calibration', () => {
