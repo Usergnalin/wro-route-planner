@@ -534,4 +534,37 @@ check('corner points are draggable sketch points and snap targets', () => {
   assert(snap && snap.pointId === sm.vertex2, 'second corner point is a snap target');
 });
 
+check('on a mat-sized sketch, a point held to a line slides along it instead of sticking', () => {
+  // A curve tangent to a 6 mm vertical stub off a fixed wall: its corner
+  // point can only move up and down. Dragged sideways, it must still slide
+  // the up / down part of the way rather than stop dead (the drag used to
+  // throw most of these moves away).
+  const RP = fresh();
+  RP.calibration = { pixelsPerMm: 7.874 };
+  const S = RP.Sketch, sk = RP.sketch, E = id => sk.entities[id];
+  const snap = (x, y) => RP.computeSnap(x, y, { kind: 'point' });
+  const wall = RP.addConstructionLine(9386, 9000, 9386, 7010);
+  S.addConstraint(sk, 'fix', [wall.p1.id]); S.addConstraint(sk, 'fix', [wall.p2.id]);
+  const stub = RP.addConstructionLine(9386, 7010, 9386, 6961, { startSnap: snap(9386, 7010) });
+  S.addConstraint(sk, 'vertical', [stub.line.id]);
+  const cv = RP.addConstructionSmooth(9386, 6961, 13237, 4215, { startSnap: snap(9386, 6961) });
+  const line = RP.addConstructionLine(13237, 4215, 16000, 5000, { startSnap: snap(13237, 4215) });
+  S.addConstraint(sk, 'distance', [line.line.id], 3000);
+  RP.solveSketch();
+  let seed = 9; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  let stuck = 0, n = 0;
+  for (const pid of [cv.vertex.id, cv.p2.id, line.p2.id]) {
+    for (let i = 0; i < 40; i++) {
+      const p = E(pid), bx = p.x, by = p.y, a = rnd() * 2 * Math.PI;
+      const res = S.dragPoint(sk, pid, bx + 20 * Math.cos(a), by + 20 * Math.sin(a)); n++;
+      assert(res.status !== 'conflict', 'went red');
+      if (Math.hypot(p.x - bx, p.y - by) < 1e-6) stuck++;
+    }
+    S.endDrag(sk);
+  }
+  assert(stuck <= 3, stuck + ' of ' + n + ' drag steps did not move at all');
+  const v = E(cv.vertex.id);
+  assertClose(v.x, 9386, 1e-4, 'the corner point stayed on the stub\'s line');
+});
+
 if (!report()) process.exitCode = 1;

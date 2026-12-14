@@ -27,6 +27,22 @@ acceptable and leaves the rest free.
   measured) rather than bold (driven); the constraint list shows the
   range ("50.0–150.0mm", "≥ 50.0mm").
 
+**Drag fixes found on a real project** (4 free curves, 8 ranges, a 6 mm
+vertical stub tangent to a curve, on a mat-sized sketch):
+- **A point that cannot reach the cursor slides** as far that way as the
+  constraints allow (along a line it is held on, up to a range limit)
+  instead of stopping dead: the motion is projected onto what the
+  constraints allow to first order (one KKT solve, `projectDrag`), solved
+  exactly there, and repeated as the allowed directions turn. The old
+  pull-then-settle fallback is kept behind it. A curve tangent to a short
+  vertical stub at mat scale: stuck drag steps 35/120 -> 1/120.
+- **Ranges clamp on contact**: a solve that pushes a range past a limit
+  holds it AT the limit (as an equation) for the rest of that solve, so it
+  converges instead of crawling; every new solve starts with ranges free.
+- **"Solved" scales with the sketch**: 1e-9 of its extent, not a fixed
+  1e-6 px, which near-duplicate constraints on a ~2e4 px sketch could not
+  quite reach - so good drag steps were thrown away.
+
 **Tests:** tests/ranges.js.
 
 # Changes — 2026-12-14

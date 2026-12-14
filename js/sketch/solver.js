@@ -113,6 +113,52 @@ RP.Sketch.rangedDef = function(base) {
   return def;
 };
 
+// A range clamped at one of its limits: for the rest of this solve it is
+// an equation holding the value AT that limit (the constraint's own row,
+// with the limit as its value).
+function clampedDef(base, limit) {
+  return {
+    base: base, label: base.label, glyph: base.glyph, hasValue: true,
+    equations: base.equations, weight: base.weight, limit: limit,
+    residual: function(g, c, r, row) {
+      var saved = c.value;
+      c.value = limit;
+      base.residual(g, c, r, row);
+      c.value = saved;
+    },
+    jacobian: function(g, c, J, row) { base.jacobian(g, c, J, row); }
+  };
+}
+
+// Clamp every range in the plan that is outside its limits at the
+// parameters `g` sees, at the limit it is past. -> how many were clamped.
+//
+// Why: a range's row is zero inside and grows outside, and the solver's
+// linear model cannot see that coming - it proposes a step that carries a
+// range past its limit, the step is rejected, the damping grows, and the
+// solve crawls to a stop short of the answer (a drag then gives up and
+// the point sticks). Held as an equation at the limit instead, the same
+// solve converges like any other. Plans are built afresh for every solve,
+// so the next one - the next mouse move - starts with every range free
+// again, and dragging back inside just works.
+function clampViolated(plan, g, threshold) {
+  var n = 0, tmp = [0];
+  for (var k = 0; k < plan.items.length; k++) {
+    var it = plan.items[k];
+    if (!it.ranged || it.clamped) continue;
+    tmp[0] = 0;
+    it.def.residual(g, it.obj, tmp, 0);
+    if (Math.abs(tmp[0]) <= threshold) continue;
+    var c = it.obj, lo = (c.min != null && isFinite(c.min)) ? c.min : null;
+    var hi = (c.max != null && isFinite(c.max)) ? c.max : null;
+    var limit = tmp[0] > 0 ? (hi != null ? hi : lo) : (lo != null ? lo : hi);
+    it.def = clampedDef(it.def.base, limit);
+    it.clamped = true;
+    n++;
+  }
+  return n;
+}
+
 // Fill r (and optionally J) at the parameter values visible through `g`.
 // Angular rows are scaled by wAngle so radians and pixels are comparable.
 function assemble(plan, g, r, J, n, wAngle, withJ) {
@@ -189,6 +235,13 @@ function solveCore(sk, opts) {
   var m = plan.m;
   var i;
 
+  // Range rows still free (not clamped at a limit): zero rows, not counted
+  function freeRanges() {
+    var f = 0;
+    for (var q = 0; q < plan.items.length; q++) if (plan.items[q].ranged && !plan.items[q].clamped) f += plan.items[q].eqs;
+    return f;
+  }
+
   function finish(ok, iterations, resid, rank) {
     var dof = n - rank;
     var status;
@@ -196,7 +249,7 @@ function solveCore(sk, opts) {
     else if (!ok) status = 'conflict';
     // A range sitting inside its limits is a zero row: it states nothing
     // yet, so it is not redundant either.
-    else if (m - plan.ranges > rank) status = 'redundant';
+    else if (m - freeRanges() > rank) status = 'redundant';
     else if (dof > 0) status = 'under';
     else status = 'full';
     sk.status = status;
@@ -219,10 +272,31 @@ function solveCore(sk, opts) {
     params[base + 1] = ent.y;
   }
 
+  // Below this, a step is indistinguishable from float noise at the
+  // geometry's own magnitude, so it cannot move the sketch. Derived from
+  // the actual coordinates rather than charLength, which is a fixed 100
+  // and says nothing about a sketch laid out over a competition mat.
+  var coordScale = 1;
+  for (i = 0; i < n; i++) {
+    var av = Math.abs(params[i]);
+    if (av > coordScale) coordScale = av;
+  }
+  var stepFloor = coordScale * 1e-13;
+  // "Solved" is relative to the sketch's size too. A mat-sized sketch runs
+  // to ~2e4 px, and near-duplicate constraints (a vertical stub line that
+  // is also tangent to a curve: two rows saying the same direction) settle
+  // to ~1e-6 px and no further. A fixed 1e-6 px called that a failure, so
+  // a drag threw a perfectly good step away and the point stuck. 1e-9 of
+  // the sketch's extent is still far below anything visible or real.
+  if (!opts.conflictTol) conflictTol = Math.max(conflictTol, coordScale * 1e-9);
+
   var g = RP.Sketch.makeAccess(sk, idx, params);
   var r = new Array(m);
   var J = RP.LinAlg.zeroMatrix(m, n);
+  var clampAt = tol * 10;
 
+  // Ranges already outside their limits start clamped (see clampViolated)
+  if (plan.ranges) clampViolated(plan, g, clampAt);
   assemble(plan, g, r, J, n, wAngle, true);
 
   // Everything pinned: nothing to solve, just report whether it holds.
@@ -237,22 +311,14 @@ function solveCore(sk, opts) {
   var residPrev = RP.LinAlg.maxAbs(r, m);
   var ok = residPrev < tol;
 
-  // Below this, a step is indistinguishable from float noise at the
-  // geometry's own magnitude, so it cannot move the sketch. Derived from
-  // the actual coordinates rather than charLength, which is a fixed 100
-  // and says nothing about a sketch laid out over a competition mat.
-  var coordScale = 1;
-  for (i = 0; i < n; i++) {
-    var av = Math.abs(params[i]);
-    if (av > coordScale) coordScale = av;
-  }
-  var stepFloor = coordScale * 1e-13;
-
   var trial = new Array(n);
   var rTrial = new Array(m);
   var gTrial = RP.Sketch.makeAccess(sk, idx, trial);
   var diag = new Array(n);
 
+  // Passes: solve; if that pushed a free range past a limit, clamp it
+  // there and solve again from where it got to. At most one pass per range.
+  for (var pass = 0; ; pass++) {
   for (iter = 0; iter < maxIter && !ok; iter++) {
     var ne = RP.LinAlg.normalEquations(J, r, m, n);
     var A = ne.A, grad = ne.g;
@@ -351,6 +417,14 @@ function solveCore(sk, opts) {
     if (opts.giveUp && resid > residPrev * 0.9) { iter++; break; }
     residPrev = resid;
     lambda = Math.max(lambda / 3, 1e-12);
+  }
+
+  if (!plan.ranges || pass >= plan.ranges || !clampViolated(plan, g, clampAt)) break;
+  assemble(plan, g, r, J, n, wAngle, true);
+  f = RP.LinAlg.normSq(r, m);
+  residPrev = RP.LinAlg.maxAbs(r, m);
+  ok = residPrev < tol;
+  lambda = 1e-6;
   }
 
   RP.Sketch.writeBack(sk, idx, params);
@@ -593,6 +667,84 @@ RP.Sketch.pointsOutsideComponent = function(sk, pointId) {
 // running.
 RP.Sketch.endDrag = function(sk) { if (sk) delete sk._drag; };
 
+// Where the dragged point can go: the part of the motion (vx, vy) it can
+// make without breaking any constraint, to first order. Minimises
+// |dp - v|^2 (plus a whisker of |d params|^2, so free directions take the
+// least motion) subject to J d = 0, as one KKT system. Ranges sitting on a
+// limit count as equations when `atLimits` (a range only lets go inward,
+// and a first-order step cannot tell in from out). -> { dx, dy } or null.
+function projectDrag(sk, pointId, frozen, vx, vy, atLimits) {
+  var fixedSet = {};
+  for (var f = 0; f < frozen.length; f++) fixedSet[frozen[f]] = true;
+  var idx = RP.Sketch.buildIndex(sk, fixedSet);
+  var col = idx.index[pointId];
+  if (col === undefined) return null;
+  var plan = RP.Sketch.buildPlan(sk), n = idx.n, i, j, k;
+  var params = new Array(n);
+  for (i = 0; i < idx.pids.length; i++) {
+    var pe = sk.entities[idx.pids[i]], b0 = idx.index[pe.id];
+    params[b0] = pe.x; params[b0 + 1] = pe.y;
+  }
+  var g = RP.Sketch.makeAccess(sk, idx, params);
+  var scale = 1;
+  for (i = 0; i < n; i++) scale = Math.max(scale, Math.abs(params[i]));
+  if (atLimits) {
+    // Ranges on a limit become that limit's equation for this projection
+    var near = scale * 1e-7, tmp = [0];
+    for (k = 0; k < plan.items.length; k++) {
+      var it = plan.items[k];
+      if (!it.ranged) continue;
+      var c = it.obj, base = it.def.base;
+      [c.min, c.max].forEach(function(lim) {
+        if (it.clamped || lim == null || !isFinite(lim)) return;
+        var cd = clampedDef(base, lim);
+        tmp[0] = 0; cd.residual(g, c, tmp, 0);
+        if (Math.abs(tmp[0]) < near) { it.def = cd; it.clamped = true; }
+      });
+    }
+  }
+  var m = plan.m, r = new Array(m), J = RP.LinAlg.zeroMatrix(m, n);
+  assemble(plan, g, r, J, n, sk.charLength || 100, true);
+  var N = n + m, A = RP.LinAlg.zeroMatrix(N, N), rhs = new Array(N);
+  for (i = 0; i < N; i++) rhs[i] = 0;
+  for (i = 0; i < n; i++) A[i][i] = 1e-9;
+  A[col][col] += 1; A[col + 1][col + 1] += 1;
+  rhs[col] = vx; rhs[col + 1] = vy;
+  for (k = 0; k < m; k++) {
+    var Jk = J[k], any = false;
+    for (j = 0; j < n; j++) if (Jk[j] !== 0) { A[n + k][j] = Jk[j]; A[j][n + k] = Jk[j]; any = true; }
+    // a zero row (a free range) or a duplicate: keep the system solvable
+    A[n + k][n + k] = any ? -1e-12 : -1;
+  }
+  var sol = RP.LinAlg.luSolve(A, rhs, N);
+  if (!sol || !isFinite(sol[col]) || !isFinite(sol[col + 1])) return null;
+  return { dx: sol[col], dy: sol[col + 1] };
+}
+
+// Slide the dragged point as far towards (x, y) as the sketch lets it:
+// project the motion onto what the constraints allow, solve exactly there,
+// and repeat from the new spot (the allowed directions turn as it moves).
+// -> the last good solve, or null if it could not move at all.
+function slideTowards(sk, pointId, x, y, frozen, pin, curvesBefore) {
+  var e = sk.entities[pointId], good = null;
+  for (var step = 0; step < 4; step++) {
+    var vx = x - e.x, vy = y - e.y;
+    if (Math.hypot(vx, vy) < 1e-6) break;
+    var keep = savePoints(sk), res = null;
+    for (var tryLimits = 0; tryLimits < 2 && !res; tryLimits++) {
+      var d = projectDrag(sk, pointId, frozen, vx, vy, tryLimits === 1);
+      if (!d || Math.hypot(d.dx, d.dy) < 1e-6) continue;
+      e.x += d.dx; e.y += d.dy;
+      var r1 = RP.Sketch.solve(sk, pin);
+      if (r1.ok && !curveBroke(sk, curvesBefore)) res = r1;
+      else restorePoints(sk, keep);
+    }
+    if (!res) break;
+    good = res;
+  }
+  return good;
+}
+
 RP.Sketch.dragPoint = function(sk, pointId, x, y, opts) {
   var e = sk.entities[pointId];
   if (!e || e.type !== 'point') return null;
@@ -616,6 +768,13 @@ RP.Sketch.dragPoint = function(sk, pointId, x, y, opts) {
   e.x = x; e.y = y;
   var pinned = RP.Sketch.solve(sk, pin);
   if (pinned.ok && !curveBroke(sk, curvesBefore)) return pinned;
+
+  // 2b: the cursor is somewhere the point cannot go. Slide it as far that
+  // way as the constraints allow - along a line it is held on, up to a
+  // range's limit - rather than stopping dead.
+  restorePoints(sk, before);
+  var slid = slideTowards(sk, pointId, x, y, frozen, pin, curvesBefore);
+  if (slid) { slid.laggedCursor = true; return slid; }
 
   // 3: unreachable. Start again from where this move began, let the
   // cursor pull rather than pin, then settle the sketch exactly. Both get
