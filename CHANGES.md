@@ -44,7 +44,9 @@ What the corner point could not do was turn 180 degrees or more.
 **Removed:** the arc entity, the Arc tool, the `arc` move and movement
 template, `tangent` / `tangent_at` / `radius` / `point_on_arc` and arc
 `equal`, `flipArc`, and the solver's arc-only drag guards (replaced by one
-that refuses a drag step that breaks a curve or swings an end round).
+that refuses a drag step that breaks a curve or swings an end round -
+not one that flips which way it turns, so a free curve flips by dragging
+its corner point across the chord).
 
 **Old saves:** every arc is converted on load (`RP.Sketch.convertArcs`,
 also run before any solve): same circle, same id and ends, one corner

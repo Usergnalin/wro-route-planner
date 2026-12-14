@@ -455,18 +455,26 @@ function restorePoints(sk, saved) {
   }
 }
 
-// Did a curve break - its corner points no longer making a curve (a half
-// past 180 degrees, or the halves turning opposite ways) - turn the other
-// way, or swing an end round by more than a right angle, in one move? A
-// corner point jumping past its end does that, and it folds the line
-// tangent there back over the curve. Too fast for anything to steer back.
+// Did a curve break, or swing an end round by more than a right angle, in
+// one move? A corner point jumping past its end does that, and it folds
+// the line tangent there back over the curve - too fast for anything to
+// steer back. The end directions come straight off the corner points
+// (start -> first corner, last corner -> end), so they exist even while a
+// one-corner-point curve passes through straight: dragging its corner
+// point across the chord flips which way it turns, which is fine. A
+// two-corner-point curve whose halves turn opposite ways is broken.
 function curveState(sk) {
   var out = {};
   for (var id in sk.entities) {
     var e = sk.entities[id];
     if (!e || e.type !== 'smooth') continue;
-    var g = RP.Sketch.smoothGeometry(sk, e);
-    out[id] = g ? { sign: g.sweep >= 0 ? 1 : -1, h0: g.h0, h1: g.h0 + g.sweep } : null;
+    var ids = RP.Sketch.smoothDefPoints(e), P = ids.map(function(q) { return sk.entities[q]; });
+    var a = P[0], v1 = P[1], vn = P[P.length - 2], b = P[P.length - 1];
+    if (!a || !v1 || !vn || !b) { out[id] = null; continue; }
+    var l0 = Math.hypot(v1.x - a.x, v1.y - a.y), l1 = Math.hypot(b.x - vn.x, b.y - vn.y);
+    var broken = l0 < 1e-9 || l1 < 1e-9 ||
+                 (ids.length === 4 && !RP.Sketch.smoothGeometry(sk, e));
+    out[id] = broken ? null : { h0: Math.atan2(v1.y - a.y, v1.x - a.x), h1: Math.atan2(b.y - vn.y, b.x - vn.x) };
   }
   return out;
 }
@@ -476,7 +484,7 @@ function curveBroke(sk, before) {
   for (var id in before) {
     var b = before[id], n = now[id];
     if (!b) continue;
-    if (!n || n.sign !== b.sign || swung(n.h0, b.h0) || swung(n.h1, b.h1)) return true;
+    if (!n || swung(n.h0, b.h0) || swung(n.h1, b.h1)) return true;
   }
   return false;
 }

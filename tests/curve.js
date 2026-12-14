@@ -468,6 +468,25 @@ check('random drags of every point in the chain never fault it', () => {
   assert(moves === 1500, 'ran ' + moves + ' moves');
 });
 
+check('a free curve flips by dragging its corner point across the chord', () => {
+  const RP = fresh();
+  const S = RP.Sketch, sk = RP.sketch;
+  const m = RP.addConstructionSmooth(100, 300, 500, 300, { vertex: { x: 300, y: 200 } });
+  const v = sk.entities[m.smooth.vertex];
+  for (let y = 200; y <= 400; y += 10) {
+    const res = S.dragPoint(sk, v.id, 300, y);
+    assert(!res.laggedCursor, 'held back at y=' + y);
+    assertClose(v.y, y, 1e-6, 'corner point follows the cursor');
+  }
+  S.endDrag(sk);
+  const g = S.smoothGeometry(sk, m.smooth);
+  assert(g.sweep < 0, 'turns the other way now');
+  // and back in one jump
+  S.dragPoint(sk, v.id, 300, 200);
+  S.endDrag(sk);
+  assert(S.smoothGeometry(sk, m.smooth).sweep > 0, 'flipped back in one move');
+});
+
 check('dragging a U-turn corner point keeps it a curve and tangent', () => {
   const RP = fresh();
   const { A, sm } = uTurn(RP);
