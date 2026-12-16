@@ -254,7 +254,9 @@ RP.render = function() {
       // Curve render polyline (the same shape the robot's curve() drives)
       var arcRenderPts = null;
       if (isArc) {
-        arcRenderPts = RP.Sketch.smoothPoints(RP.sketch, RP.sketch.entities[seg.entityId], 48);
+        // (a curve deleted since the segments were built draws as nothing)
+        var segCurve = RP.sketch.entities[seg.entityId];
+        arcRenderPts = segCurve ? RP.Sketch.smoothPoints(RP.sketch, segCurve, 48) : [];
         // Points come back in stored p1->p2 order; put them in travel order
         // so the direction chevron points the right way.
         if (seg.flip) arcRenderPts = arcRenderPts.slice().reverse();

@@ -1,3 +1,18 @@
+# Changes — 2026-12-16
+
+## Fix: deleting a curve a route drives could hang the page
+
+**Why:** a route's drawn segments are a derived view of its moves, and
+deleting geometry didn't rebuild it. The next redraw still had a segment
+for the deleted curve and drew it from the curve's (now missing) points:
+an exception in the middle of the delete, leaving the page busy for a few
+seconds and half-updated.
+
+**Fixed:** deleting geometry (lines, curves, points, the field walls)
+rebuilds the route views, so the move stays - reported as "references
+missing geometry" - but nothing tries to draw it. The curve drawing code
+also treats a missing curve as nothing to draw. Test in tests/curve.js.
+
 # Changes — 2026-12-14 (2)
 
 ## Ranges instead of set values, and a value dialog

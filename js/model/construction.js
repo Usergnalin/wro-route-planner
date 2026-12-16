@@ -826,6 +826,7 @@ RP.removeConstructionLine = function(lineId) {
     delete RP.constructionMeta[lineId];
     if (RP.selectedLineId === lineId) RP.selectedLineId = null;
     RP.solveSketch();
+    if (RP.rebuildRouteViews) RP.rebuildRouteViews();
     if (RP.updateLayerList) RP.updateLayerList();
     if (RP.render) RP.render();
     return;
@@ -843,6 +844,9 @@ RP.removeConstructionLine = function(lineId) {
   if (RP.selectedLineId === lineId) RP.selectedLineId = null;
 
   RP.solveSketch();
+  // A route move on the deleted geometry: its drawn segment goes with it
+  // (the move stays, reported as referencing missing geometry)
+  if (RP.rebuildRouteViews) RP.rebuildRouteViews();
   if (RP.updateLayerList) RP.updateLayerList();
   if (RP.render) RP.render();
 };
@@ -1043,6 +1047,7 @@ RP.removeFieldBoundary = function() {
     }
   }
   RP.rebuildLines();
+  if (RP.rebuildRouteViews) RP.rebuildRouteViews();
   return ids.length;
 };
 

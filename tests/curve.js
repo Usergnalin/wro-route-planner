@@ -567,4 +567,19 @@ check('on a mat-sized sketch, a point held to a line slides along it instead of 
   assertClose(v.x, 9386, 1e-4, 'the corner point stayed on the stub\'s line');
 });
 
+check('deleting a curve a route drives drops its drawn segment, keeps the move', () => {
+  const RP = fresh();
+  const m = RP.addConstructionSmooth(100, 100, 300, 300, {});
+  RP.setEditMode('route');
+  const mv = RP.addGeometryToRoute(m.smooth.id);
+  const route = RP.getActiveRoute();
+  assert(route.segments.some(sg => sg.entityId === m.smooth.id), 'drawn while it exists');
+  RP.setEditMode('sketch');
+  RP.removeConstructionLine(m.smooth.id);
+  assert(!route.segments.some(sg => sg.entityId === m.smooth.id), 'no segment left pointing at it');
+  assert(RP.moveActions(route).some(a => a.id === mv.id), 'the move stays');
+  assert(/missing geometry/.test(RP.resolveRoute(route).message || ''), 'and is reported as missing');
+  assert(RP.Sketch.smoothPoints(RP.sketch, undefined, 8).length === 0, 'a missing curve draws as nothing');
+});
+
 if (!report()) process.exitCode = 1;

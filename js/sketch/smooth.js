@@ -224,6 +224,7 @@ RP.Sketch.smoothControls = function(a, h0, sweep, R, ramp, two) {
 // Polyline along the curve from p1 to p2, endpoints pinned exactly (the
 // last few microns of integration are mapped away by a similarity about p1).
 RP.Sketch.smoothPoints = function(sk, e, steps) {
+  if (!e || e.type !== 'smooth') return [];
   var g = RP.Sketch.smoothGeometry(sk, e);
   if (!g) {
     var ids = defPts(e), out = [];
