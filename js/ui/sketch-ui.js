@@ -497,67 +497,50 @@ RP.buildAnnotations = function() {
   return ann;
 };
 
-// Canvas icons. Horizontal/vertical are drawn as short bars, matching the
-// way CAD sketchers show them, rather than the letters H and V.
+// Canvas constraint badges: the constraint list's own icons.
 RP.drawConstraintIcon = function(ctx, type, x, y, size, color) {
-  var h = size / 2;
+  // The same picture as the constraint list (RP.CONSTRAINT_ICON_SVG), drawn
+  // from it, on a dark disc so it reads on a busy mat
+  var r = size * 0.95;
   ctx.save();
-  ctx.strokeStyle = color;
-  ctx.fillStyle = color;
-  ctx.lineWidth = size * 0.22;
-  ctx.lineCap = 'round';
   ctx.beginPath();
-  switch (type) {
-    case 'horizontal':
-      ctx.moveTo(x - h, y); ctx.lineTo(x + h, y); ctx.stroke();
-      break;
-    case 'vertical':
-      ctx.moveTo(x, y - h); ctx.lineTo(x, y + h); ctx.stroke();
-      break;
-    case 'coincident':
-      ctx.arc(x, y, h * 0.55, 0, Math.PI * 2); ctx.fill();
-      break;
-    case 'fix':
-      ctx.strokeRect(x - h * 0.6, y - h * 0.6, h * 1.2, h * 1.2);
-      break;
-    case 'point_on_line':
-      ctx.moveTo(x - h, y + h * 0.5); ctx.lineTo(x + h, y + h * 0.5); ctx.stroke();
-      ctx.beginPath(); ctx.arc(x, y - h * 0.3, h * 0.4, 0, Math.PI * 2); ctx.fill();
-      break;
-    case 'point_line_distance':
-      ctx.moveTo(x - h, y + h); ctx.lineTo(x + h, y + h);
-      ctx.moveTo(x, y + h); ctx.lineTo(x, y - h * 0.2); ctx.stroke();
-      ctx.beginPath(); ctx.arc(x, y - h * 0.6, h * 0.35, 0, Math.PI * 2); ctx.fill();
-      break;
-    case 'angle':
-      ctx.moveTo(x - h, y + h); ctx.lineTo(x + h, y + h);
-      ctx.moveTo(x - h, y + h); ctx.lineTo(x + h * 0.6, y - h); ctx.stroke();
-      break;
-    case 'equal':
-    case 'smooth_equal':
-      ctx.moveTo(x - h, y - h * 0.4); ctx.lineTo(x + h, y - h * 0.4);
-      ctx.moveTo(x - h, y + h * 0.4); ctx.lineTo(x + h, y + h * 0.4);
-      ctx.stroke();
-      break;
-    case 'smooth_tangent':
-    case 'smooth_tangent_at':
-      // A circle resting on a line, which is what tangency looks like.
-      ctx.moveTo(x - h, y + h * 0.75); ctx.lineTo(x + h, y + h * 0.75); ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(x, y - h * 0.05, h * 0.72, 0, Math.PI * 2); ctx.stroke();
-      break;
-    default:
-      ctx.restore();
-      ctx.save();
-      ctx.fillStyle = color;
-      ctx.font = 'bold ' + size + 'px -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('?', x, y);
-      break;
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(20,20,26,0.85)';
+  ctx.fill();
+  var img = constraintIconImage(type, color);
+  if (img && img.complete && img.naturalWidth) {
+    var w = size * 1.35;
+    ctx.drawImage(img, x - w / 2, y - w / 2, w, w);
+  } else if (!img) {
+    ctx.fillStyle = color;
+    ctx.font = 'bold ' + size + 'px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('?', x, y);
   }
   ctx.restore();
 };
+
+// The list's SVG icon as an image in one colour, made once per type and
+// colour. Images load asynchronously: the canvas redraws when one is ready.
+var constraintIconCache = {};
+function constraintIconImage(type, color) {
+  var svg = RP.CONSTRAINT_ICON_SVG && RP.CONSTRAINT_ICON_SVG[type];
+  if (!svg || typeof Image === 'undefined') return null;
+  var key = type + '|' + color;
+  var img = constraintIconCache[key];
+  if (img) return img;
+  // The list styles these with CSS (.cicon); here the same is written in
+  // as attributes, and currentColor becomes the colour
+  var src = svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" ' +
+                        'fill="none" stroke="' + color + '" stroke-width="2" stroke-linecap="round" ' +
+                        'stroke-linejoin="round" color="' + color + '" ');
+  img = new Image();
+  img.onload = function() { if (RP.render) RP.render(); };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
+  constraintIconCache[key] = img;
+  return img;
+}
 
 RP.badgeHitTest = function(ix, iy) {
   var hits = RP._badgeHits || [];
@@ -674,16 +657,14 @@ RP.drawSketchOverlay = function(ctx) {
         var bx = ax + nx * off + tx * along;
         var by = ay + ny * off + ty * along;
         var isSelB = RP.selectedConstraintId === badge.id;
+        RP.drawConstraintIcon(ctx, badge.type, bx, by, size, isSelB ? '#ffee44' : '#ffd166');
         if (isSelB) {
           ctx.beginPath();
-          ctx.arc(bx, by, 9 / s, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(255,238,68,0.20)';
-          ctx.fill();
+          ctx.arc(bx, by, 10 / s, 0, Math.PI * 2);
           ctx.strokeStyle = '#ffee44';
           ctx.lineWidth = 1.5 / s;
           ctx.stroke();
         }
-        RP.drawConstraintIcon(ctx, badge.type, bx, by, size, isSelB ? '#ffee44' : '#ffd166');
         RP._badgeHits.push({ id: badge.id, x: bx, y: by });
       }
     }
@@ -691,8 +672,9 @@ RP.drawSketchOverlay = function(ctx) {
   ctx.restore();
 };
 
-// ---- side panel ------------------------------------------------------
-// Same icon vocabulary as the canvas: short bars for horizontal/vertical
+// ---- icons ------------------------------------------------------------
+// One set for the constraint list, the buttons AND the canvas badges
+// (RP.drawConstraintIcon draws these): short bars for horizontal/vertical
 // rather than the letters H and V.
 RP.CONSTRAINT_ICON_SVG = {
   horizontal:    '<svg viewBox="0 0 16 16"><line x1="2" y1="8" x2="14" y2="8"/></svg>',
