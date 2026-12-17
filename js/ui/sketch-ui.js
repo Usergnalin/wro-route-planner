@@ -15,8 +15,10 @@ RP.sketchSelection = [];
 
 RP.SKETCH_STATUS = {
   // color is for the canvas; tone is the panel's name for the same meaning.
-  empty:     { color: '#44ff44', tone: 'ok',   text: 'Empty' },
-  under:     { color: '#44ff44', tone: 'ok',   text: 'Under-constrained' },
+  // Under-constrained geometry is plain white (outlined in black on the
+  // canvas, so it reads on a busy mat); the other states tint it.
+  empty:     { color: '#ffffff', tone: 'ok',   text: 'Empty' },
+  under:     { color: '#ffffff', tone: 'ok',   text: 'Under-constrained' },
   full:      { color: '#66ccff', tone: 'info', text: 'Fully constrained' },
   redundant: { color: '#ffaa44', tone: 'warn', text: 'Redundant constraints' },
   conflict:  { color: '#ff4444', tone: 'bad',  text: 'Conflicting constraints' }

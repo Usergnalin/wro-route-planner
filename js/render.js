@@ -40,6 +40,19 @@ RP.render = function() {
   ctx.lineCap = 'round';
   ctx.textBaseline = 'bottom';
 
+  // Sketch geometry: a solid line with a thin black outline, so it reads on
+  // a colourful mat whatever colour is underneath. Route mode keeps its
+  // dimmed dashed guides.
+  function strokeOutlined(color, width, trace) {
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+    ctx.lineWidth = width + 2 / RP.scale;
+    trace(); ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    trace(); ctx.stroke();
+  }
+
   // --- Draw construction lines ---
   // Route mode dims geometry to a guide, and skips lines a route already
   // draws, so the same line is not rendered twice with two meanings.
@@ -52,7 +65,7 @@ RP.render = function() {
     var isSel = RP.selectedLineId === l.id ||
                 (RP.isSketchSelected ? RP.isSketchSelected(l.id) : false);
     // Unselected construction geometry is tinted by solver status:
-    // green under-constrained, blue fully constrained, orange redundant,
+    // white under-constrained, blue fully constrained, orange redundant,
     // red conflicting.
     // Route mode dims geometry to a guide — but a line picked in the
     // geometry list still has to stand out, or the list cannot be used to
@@ -61,7 +74,7 @@ RP.render = function() {
     var color = isSel ? '#ffee44'
                       : (isHover ? RP.HOVER_GEO_COLOR
                       : (inRouteMode ? 'rgba(90,150,90,0.45)'
-                                     : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#44ff44')));
+                                     : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#ffffff')));
     // Field walls are fixed reference geometry, not something you drew.
     var isField = l.role === 'field';
     if (isField && !isSel && !isHover) color = inRouteMode ? 'rgba(200,200,210,0.30)' : 'rgba(190,190,205,0.75)';
@@ -74,15 +87,17 @@ RP.render = function() {
     // Hover is drawn thicker than selection for the same reason the route
     // halo is: the cursor is over the list, not the geometry.
     var width = (isHover ? 4.5 : (isSel ? 3 : 2)) / RP.scale;
-    ctx.strokeStyle = color;
     ctx.fillStyle = color;
-    ctx.lineWidth = width;
-    ctx.setLineDash([6 / RP.scale, 4 / RP.scale]);
-    ctx.beginPath();
-    ctx.moveTo(l.x1, l.y1);
-    ctx.lineTo(l.x2, l.y2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    var traceLine = function() { ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); };
+    if (inRouteMode) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.setLineDash([6 / RP.scale, 4 / RP.scale]);
+      traceLine(); ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      strokeOutlined(color, width, traceLine);
+    }
     // Labels are NOT drawn here. Length text and constraint badges are
     // laid out together by RP.drawSketchOverlay so they cannot overlap.
   }
@@ -99,7 +114,7 @@ RP.render = function() {
     var smColor = smSel ? '#ffee44'
                         : (smHover ? RP.HOVER_GEO_COLOR
                         : (inRouteMode ? 'rgba(90,150,90,0.45)'
-                                       : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#44ff44')));
+                                       : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#ffffff')));
     if (smc.role === RP.OBSTACLE_ROLE && !smSel && !smHover) {
       smColor = inRouteMode ? 'rgba(255,90,90,0.55)' : '#ff5a5a';
     }
@@ -118,14 +133,21 @@ RP.render = function() {
     }
     var spts = RP.Sketch.smoothPoints(RP.sketch, RP.sketch.entities[smc.id], 48);
     if (spts.length < 2) continue;
-    ctx.strokeStyle = smColor;
-    ctx.lineWidth = (smHover ? 4.5 : (smSel ? 3 : 2)) / RP.scale;
-    ctx.setLineDash([6 / RP.scale, 4 / RP.scale]);
-    ctx.beginPath();
-    ctx.moveTo(spts[0].x, spts[0].y);
-    for (var spi = 1; spi < spts.length; spi++) ctx.lineTo(spts[spi].x, spts[spi].y);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    var smWidth = (smHover ? 4.5 : (smSel ? 3 : 2)) / RP.scale;
+    var traceCurve = function() {
+      ctx.beginPath();
+      ctx.moveTo(spts[0].x, spts[0].y);
+      for (var spi = 1; spi < spts.length; spi++) ctx.lineTo(spts[spi].x, spts[spi].y);
+    };
+    if (inRouteMode) {
+      ctx.strokeStyle = smColor;
+      ctx.lineWidth = smWidth;
+      ctx.setLineDash([6 / RP.scale, 4 / RP.scale]);
+      traceCurve(); ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      strokeOutlined(smColor, smWidth, traceCurve);
+    }
   }
 
   // --- Draw standalone points ---
@@ -140,7 +162,7 @@ RP.render = function() {
     var spColor = spSel ? '#ffee44'
                         : (spHover ? RP.HOVER_GEO_COLOR
                         : (inRouteMode ? 'rgba(150,190,150,0.5)'
-                                       : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#44ff44')));
+                                       : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#ffffff')));
     var spR = (spSel || spHover ? 6 : 4.5) / RP.scale;
     ctx.strokeStyle = spColor;
     ctx.lineWidth = (spSel || spHover ? 2.5 : 1.8) / RP.scale;
