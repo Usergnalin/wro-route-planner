@@ -214,7 +214,7 @@ RP.initEvents = function() {
 
     if (RP.poly) {
       // The preview follows the cursor, snapping where a click would
-      var sPl = RP.computeSnap(RP.lastMouseImg.x, RP.lastMouseImg.y, { kind: 'point' });
+      var sPl = RP.polylineSnap(RP.lastMouseImg.x, RP.lastMouseImg.y);
       RP.hoverSnapPoint = sPl ? { x: sPl.x, y: sPl.y } : null;
       RP.render();
       return;

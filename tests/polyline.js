@@ -120,4 +120,37 @@ check('going to Route mode ends the drawing tool, keeping a polyline drawn so fa
   assert(RP.activeTool === 'constrain' && !RP.lineDrawing, 'a line tool too');
 });
 
+check('auto-constraints: a near-horizontal straight snaps flat and gets horizontal; joins are coincident', () => {
+  const RP = fresh();
+  RP.setTool('polyline');
+  RP.polylineClick(100, 300, 1);
+  RP.polylineClick(400, 301, 1);            // a pixel off horizontal
+  RP.polylineClick(402, 600, 1);            // a couple off vertical
+  RP.finishPolyline();
+  const sk = RP.sketch, [a, b] = RP.sketchSelection.map(id => sk.entities[id]);
+  const on = (type, id) => RP.Sketch.constraintIds(sk).some(c => sk.constraints[c].type === type && sk.constraints[c].refs[0] === id);
+  assert(on('horizontal', a.id), 'first straight horizontal');
+  assert(on('vertical', b.id), 'second straight vertical');
+  assertClose(sk.entities[a.p1].y, sk.entities[a.p2].y, 1e-6, 'flat');
+  const find = RP.Sketch.coincidenceClusters(sk);
+  assert(find(a.p2) === find(b.p1), 'joined');
+});
+
+check('auto-constraints off: nothing guessed, but still joined (and closed)', () => {
+  const RP = fresh();
+  RP.autoConstrain = false;
+  RP.setTool('polyline');
+  RP.polylineClick(100, 300, 1);
+  RP.polylineClick(400, 301, 1);
+  RP.polylineClick(402, 600, 1);
+  const first = RP.sketch.entities[RP.poly.firstPointId];
+  RP.polylineClick(first.x, first.y, 1);
+  const sk = RP.sketch, ents = RP.sketchSelection.map(id => sk.entities[id]);
+  assert(!RP.Sketch.constraintIds(sk).some(c => sk.constraints[c].type === 'horizontal'), 'no horizontal');
+  const find = RP.Sketch.coincidenceClusters(sk);
+  assert(ents.length === 3, 'three segments');
+  assert(find(ents[0].p2) === find(ents[1].p1) && find(ents[1].p2) === find(ents[2].p1), 'joined');
+  assert(find(ents[2].p2) === find(ents[0].p1), 'closed');
+});
+
 if (!report()) process.exitCode = 1;

@@ -12,6 +12,9 @@
        click is along that direction (smooth_tangent_at);
      - a curve after a curve starts out tangent (not constrained - there is
        no line between them to hold it).
+   Snapping and auto-constraints are the Line / Curve tools': onto ends
+   (coincident), along lines, intersections, and - for a free straight -
+   horizontal / vertical.
    Right-click, Esc, Enter or a double-click ends it and keeps what's
    drawn; clicking the first point again closes the loop. Then it's back to
    the default mode with the whole chain selected.
@@ -61,9 +64,21 @@ RP.polylinePlan = function(x, y, snap) {
   return { kind: kind, from: end, to: to, snap: snap, vertex: vertex };
 };
 
+// Where a click / the cursor snaps to. A free straight (not after a curve)
+// also snaps to horizontal / vertical from the last end, like the Line
+// tool - and then gets that constraint.
+RP.polylineSnap = function(x, y) {
+  var poly = RP.poly;
+  if (poly && poly.mode === 'line' && !(poly.prev && poly.prev.kind === 'smooth')) {
+    var end = polyEnd(RP.ensureSketch(), poly);
+    if (end) return RP.computeSnap(x, y, { kind: 'line-end', anchor: { x: end.x, y: end.y } });
+  }
+  return RP.computeSnap(x, y, { kind: 'point' });
+};
+
 RP.polylineClick = function(x, y, clicks) {
   var sk = RP.ensureSketch();
-  var snap = RP.computeSnap(x, y, { kind: 'point' });
+  var snap = RP.polylineSnap(x, y);
   var at = snap || { x: x, y: y };
   if (!RP.poly) {
     RP.poly = { start: { x: at.x, y: at.y, snap: snap || null }, prev: null, made: [],
@@ -99,6 +114,18 @@ RP.polylineClick = function(x, y, clicks) {
     ent = ml && ml.line;
   }
   if (!ent) return;
+  // The joins are what makes it a polyline, not a guess: made even with
+  // auto-constrain off (which only governs snapping, axes and tangency)
+  var findJ = RP.Sketch.coincidenceClusters(sk), joined = false;
+  if (poly.prev && findJ(ent.p1) !== findJ(poly.prev.pointId)) {
+    RP.Sketch.addConstraint(sk, 'coincident', [ent.p1, poly.prev.pointId]);
+    joined = true;
+  }
+  if (closing && findJ(ent.p2) !== findJ(poly.firstPointId)) {
+    RP.Sketch.addConstraint(sk, 'coincident', [ent.p2, poly.firstPointId]);
+    joined = true;
+  }
+  if (joined) RP.solveSketch();
   poly.made.push(ent.id);
   if (poly.firstPointId == null) poly.firstPointId = ent.p1;
   poly.prev = { entId: ent.id, pointId: ent.p2, kind: ent.type === 'smooth' ? 'smooth' : 'line' };
