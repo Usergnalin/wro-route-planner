@@ -78,112 +78,6 @@ RP.initEvents = function() {
       return;
     }
 
-    // ---- SELECT MODE ----
-    // Moving geometry only. Which piece of geometry a route uses, and what
-    // the robot does along it, are Route mode's job.
-    if (RP.activeTool === 'select') {
-      if (!RP.img) return;
-      var pSel = RP.screenToImage(e.clientX, e.clientY);
-
-      // Check route nodes first
-      for (var ri = 0; ri < RP.routes.length; ri++) {
-        var rt = RP.routes[ri];
-        if (!rt.visible || !rt.nodes) continue;
-        for (var ni = 0; ni < rt.nodes.length; ni++) {
-          var nd = rt.nodes[ni];
-          if (RP.screenDist(pSel.x, pSel.y, nd.x, nd.y) < 14) {
-            // A route node is a sketch point; dragging it moves geometry,
-            // which is all Select mode does now.
-            RP.elementDrag = { type: 'node', routeId: rt.id, nodeId: nd.id };
-            RP.updateInfoPanel();
-            return;
-          }
-        }
-      }
-
-      // Prioritised construction line endpoint (already selected in layer list)
-      if (RP.selectedLineId !== null && RP.selectedLineId !== undefined) {
-        for (var liPri = 0; liPri < RP.lines.length; liPri++) {
-          if (RP.lines[liPri].id !== RP.selectedLineId) continue;
-          var lPri = RP.lines[liPri];
-          if (lPri.visible === false) break;   // hidden geometry is not grabbable
-          if (RP.screenDist(pSel.x, pSel.y, lPri.x1, lPri.y1) < 14) {
-            RP.elementDrag = { type: 'line-endpoint', lineIdx: liPri, which: 'start' };
-            RP.focusGeometryInList(lPri.id);
-            RP.updateInfoPanel();
-            return;
-          }
-          if (RP.screenDist(pSel.x, pSel.y, lPri.x2, lPri.y2) < 14) {
-            RP.elementDrag = { type: 'line-endpoint', lineIdx: liPri, which: 'end' };
-            RP.focusGeometryInList(lPri.id);
-            RP.updateInfoPanel();
-            return;
-          }
-          break;
-        }
-      }
-
-      // Construction line endpoints — also select the line in the layer list
-      for (var li = 0; li < RP.lines.length; li++) {
-        var l = RP.lines[li];
-        if (l.visible === false) continue;
-        if (RP.screenDist(pSel.x, pSel.y, l.x1, l.y1) < 14 ||
-            RP.screenDist(pSel.x, pSel.y, l.x2, l.y2) < 14) {
-          var which = RP.screenDist(pSel.x, pSel.y, l.x1, l.y1) < 14 ? 'start' : 'end';
-          RP.elementDrag = { type: 'line-endpoint', lineIdx: li, which: which };
-          RP.focusGeometryInList(l.id);
-          RP.updateInfoPanel();
-          return;
-        }
-      }
-
-      // Clicking the BODY of a line/arc/point (not an endpoint) is not a
-      // drag — nothing is grabbable there — but it should still pick the
-      // geometry, the same way clicking it in Constrain or Route mode
-      // does. Without this, Select mode was the one place clicking a line
-      // did nothing, which made it useless for finding a line in an
-      // overlapping tangle. Nearest wins, same reasoning as the
-      // right-click menu and the Route-mode hit test.
-      var bodyThreshSq = Math.pow(RP.snapThresholdImg(8), 2);
-      var bodyId = null, bodyDSq = bodyThreshSq;
-      for (var lb = 0; lb < RP.lines.length; lb++) {
-        var lB = RP.lines[lb];
-        if (lB.visible === false) continue;
-        var dSqB = RP.pointToSegDistSq(pSel.x, pSel.y, lB.x1, lB.y1, lB.x2, lB.y2);
-        if (dSqB < bodyDSq) { bodyDSq = dSqB; bodyId = lB.id; }
-      }
-      (RP.smooths || []).forEach(function(smB) {
-        if (smB.visible === false) return;
-        var sDSqB = RP.smoothHitDistSq(smB.id, pSel.x, pSel.y);
-        if (sDSqB < bodyDSq) { bodyDSq = sDSqB; bodyId = smB.id; }
-      });
-      for (var pb = 0; pb < RP.points.length; pb++) {
-        var ptB = RP.points[pb];
-        if (ptB.visible === false) continue;
-        var pDSqB = RP.dist(pSel.x, pSel.y, ptB.x, ptB.y);
-        pDSqB *= pDSqB;
-        if (pDSqB < bodyDSq) { bodyDSq = pDSqB; bodyId = ptB.id; }
-      }
-      if (bodyId !== null) {
-        RP.focusGeometryInList(bodyId);
-        RP.updateInfoPanel();
-        return;
-      }
-
-      // Nothing grabbable here — pan. A click that doesn't move (checked
-      // on mouseup) deselects instead, like clicking empty space anywhere.
-      RP.isDragging = true;
-      RP.panDeselects = true;
-      wrap.classList.add('dragging');
-      RP.dragStartX = e.clientX;
-      RP.dragStartY = e.clientY;
-      RP.dragStartOffX = RP.offsetX;
-      RP.dragStartOffY = RP.offsetY;
-      return;
-    }
-
-
-
     // ---- POINT TOOL ----
     // A click, not a drag: a standalone point is a reference mark, and it
     // snaps like any other drawn geometry so it can land exactly on a
@@ -196,11 +90,17 @@ RP.initEvents = function() {
       RP.pushHistory('Add point');
       var madePt = RP.addConstructionPoint(finPt.x, finPt.y, { snap: sPt || null });
       if (!madePt) { RP.undoStack.pop(); return; }
-      RP.selectedLineId = madePt.point.id;
       RP.hoverSnapPoint = null;
-      if (RP.updateLayerList) RP.updateLayerList();
-      RP.updateInfoPanel();
-      RP.render();
+      RP.finishDrawing([madePt.point.id]);   // one-shot: back to the default mode
+      return;
+    }
+
+    // ---- POLYLINE TOOL ----
+    // Clicks, not drags: each click ends a segment and starts the next.
+    if (RP.activeTool === 'polyline') {
+      if (!RP.img) return;
+      var pPl = RP.screenToImage(e.clientX, e.clientY);
+      RP.polylineClick(pPl.x, pPl.y, e.detail);
       return;
     }
 
@@ -221,7 +121,12 @@ RP.initEvents = function() {
     }
 
 
-    // ---- CONSTRAIN MODE ----
+    // ---- DEFAULT MODE (no drawing tool): select, drag, constrain, pan ----
+    // Like FreeCAD's sketcher with no tool active. A press picks what is
+    // under it (shift adds) and a point starts dragging at once; a press on
+    // something ALREADY selected only deselects it on release, and only if
+    // it didn't drag - so a selected point can be grabbed again. A press on
+    // empty space pans; released without moving it deselects.
     if (RP.activeTool === 'constrain') {
       if (!RP.img) return;
       var pCon = RP.screenToImage(e.clientX, e.clientY);
@@ -238,28 +143,27 @@ RP.initEvents = function() {
       }
       var hitCon = RP.sketchHitTest(pCon.x, pCon.y);
       if (!hitCon) {
-        if (!e.shiftKey) RP.clearSketchSelection();
-        RP.refreshSketchUI();
+        RP.isDragging = true;
+        RP.panDeselects = !e.shiftKey;
+        wrap.classList.add('dragging');
+        RP.dragStartX = e.clientX;
+        RP.dragStartY = e.clientY;
+        RP.dragStartOffX = RP.offsetX;
+        RP.dragStartOffY = RP.offsetY;
         return;
       }
-      RP.toggleSketchSelection(hitCon.id, e.shiftKey);
+      var wasSel = RP.isSketchSelected(hitCon.id);
+      if (!wasSel) {
+        if (e.shiftKey) RP.sketchSelection.push(hitCon.id);
+        else RP.sketchSelection = [hitCon.id];
+      }
+      RP.pressPick = { id: hitCon.id, wasSelected: wasSel };
       // Dragging a point re-solves with it pinned, so constrained geometry
       // follows the cursor. History is pushed on first movement, not here,
       // so a plain click does not litter the undo stack.
-      if (hitCon.kind === 'point' && RP.isSketchSelected(hitCon.id)) {
-        RP.sketchDrag = { pointId: hitCon.id, moved: false };
-      }
-      // Sync the geometry list too, so it shows what you just clicked
-      // rather than whatever was last touched there. Only for lines/arcs
-      // and STANDALONE points — a line's own endpoint is not a row in
-      // that list, so focusing it would select nothing visible.
-      if (hitCon.kind === 'line' || hitCon.kind === 'smooth') {
-        RP.focusGeometryInList(hitCon.id);
-      } else if (hitCon.kind === 'point' &&
-                 RP.points.some(function(pt) { return pt.id === hitCon.id; })) {
-        RP.focusGeometryInList(hitCon.id);
-      }
+      if (hitCon.kind === 'point') RP.sketchDrag = { pointId: hitCon.id, moved: false };
       RP.refreshSketchUI();
+      if (RP.selectedLineId === hitCon.id) RP.focusGeometryInList(hitCon.id);   // scroll its row into view
       return;
     }
 
@@ -289,11 +193,29 @@ RP.initEvents = function() {
     if (RP.sketchDrag) {
       var pSD = RP.screenToImage(e.clientX, e.clientY);
       if (!RP.sketchDrag.moved) {
+        // A click jitters a pixel or two: only a real move is a drag
+        var dc = RP.mouseDownClient || { x: e.clientX, y: e.clientY };
+        if (Math.hypot(e.clientX - dc.x, e.clientY - dc.y) < 4) return;
         RP.pushHistory('Move point');
         RP.sketchDrag.moved = true;
+        RP.sketchDrag.own = RP.dragOwnPoints(RP.sketchDrag.pointId);
       }
-      RP.Sketch.dragPoint(RP.sketch, RP.sketchDrag.pointId, pSD.x, pSD.y);
+      // Snaps like drawing does (Ctrl = off) - but never onto the dragged
+      // point's own geometry, which would just fold it up
+      var snapSD = RP.computeSnap(pSD.x, pSD.y, { kind: 'point' });
+      if (snapSD && snapSD.pointId != null && RP.sketchDrag.own[snapSD.pointId]) snapSD = null;
+      var toSD = snapSD || pSD;
+      RP.hoverSnapPoint = snapSD ? { x: snapSD.x, y: snapSD.y } : null;
+      RP.Sketch.dragPoint(RP.sketch, RP.sketchDrag.pointId, toSD.x, toSD.y);
       RP.rebuildLines();
+      RP.render();
+      return;
+    }
+
+    if (RP.poly) {
+      // The preview follows the cursor, snapping where a click would
+      var sPl = RP.computeSnap(RP.lastMouseImg.x, RP.lastMouseImg.y, { kind: 'point' });
+      RP.hoverSnapPoint = sPl ? { x: sPl.x, y: sPl.y } : null;
       RP.render();
       return;
     }
@@ -428,16 +350,25 @@ RP.initEvents = function() {
           startSnap: RP.lineDrawStart.snap,
           endSnap: (endPt && endPt.kind) ? endPt : null
         };
+        var madeD;
         if (RP.activeTool === 'smooth') {
           RP.pushHistory('Draw curve');
-          RP.addConstructionSmooth(
+          madeD = RP.addConstructionSmooth(
             RP.lineDrawStart.x, RP.lineDrawStart.y, endPt.x, endPt.y, drawOpts);
+          madeD = madeD && madeD.smooth;
         } else {
           RP.pushHistory('Draw construction line');
-          RP.addConstructionLine(
+          madeD = RP.addConstructionLine(
             RP.lineDrawStart.x, RP.lineDrawStart.y, endPt.x, endPt.y, drawOpts);
+          madeD = madeD && madeD.line;
         }
-        if (RP.updateLayerList) RP.updateLayerList();
+        RP.lineDrawing = false;
+        RP.lineDrawStart = null;
+        RP.hoverSnapPoint = null;
+        wrap.classList.remove('drawing-route');
+        // One-shot, like FreeCAD: back to the default mode with it selected
+        RP.finishDrawing(madeD ? [madeD.id] : []);
+        return;
       }
 
       RP.lineDrawing = false;
@@ -448,11 +379,20 @@ RP.initEvents = function() {
       return;
     }
 
-    // Finish a sketch point drag
-    if (RP.sketchDrag) {
-      RP.sketchDrag = null;
-      RP.Sketch.endDrag(RP.sketch);
-      RP.solveSketch();
+    // Finish a press in the default mode: a point drag, or a click that
+    // deselects what was already selected
+    if (RP.sketchDrag || RP.pressPick) {
+      var moved = RP.sketchDrag && RP.sketchDrag.moved;
+      if (RP.sketchDrag) {
+        RP.sketchDrag = null;
+        RP.hoverSnapPoint = null;
+        if (moved) { RP.Sketch.endDrag(RP.sketch); RP.solveSketch(); }
+      }
+      if (!moved && RP.pressPick && RP.pressPick.wasSelected) {
+        var atP = RP.sketchSelection.indexOf(RP.pressPick.id);
+        if (atP >= 0) RP.sketchSelection.splice(atP, 1);
+      }
+      RP.pressPick = null;
       RP.refreshSketchUI();
       return;
     }
@@ -470,14 +410,12 @@ RP.initEvents = function() {
     if (RP.isDragging) {
       RP.isDragging = false;
       wrap.classList.remove('dragging');
-      // Select tool: a click on empty canvas (no drag) deselects
+      // Default mode: a click on empty canvas (no drag) deselects
       var still = Math.hypot(e.clientX - RP.dragStartX, e.clientY - RP.dragStartY) < 4;
-      if (RP.panDeselects && still && RP.selectedLineId != null) {
+      if (RP.panDeselects && still && (RP.sketchSelection.length || RP.selectedLineId != null)) {
+        RP.clearSketchSelection();
         RP.selectedLineId = null;
-        if (RP.updateLayerList) RP.updateLayerList();
-        if (RP.updateGeometryDetail) RP.updateGeometryDetail();
-        RP.updateInfoPanel();
-        RP.render();
+        RP.refreshSketchUI();
       }
     }
     RP.panDeselects = false;
@@ -652,6 +590,12 @@ RP.initEvents = function() {
     e.preventDefault();
     hideCtxMenu();
     if (!RP.img) return;
+    // With a drawing tool: right-click ends it (a polyline keeps what's drawn)
+    if (RP.editMode !== 'route' && RP.activeTool !== 'constrain') {
+      if (RP.poly) RP.finishPolyline();
+      else RP.cancelDrawing();
+      return;
+    }
     var p = RP.screenToImage(e.clientX, e.clientY);
     var geoThreshSq = Math.pow(RP.snapThresholdImg(8), 2);
 
@@ -995,6 +939,36 @@ RP.initEvents = function() {
     }
 
     if (isTypingTarget(e.target)) return;
+
+    // Drawing: Esc / Enter end the tool (a polyline keeps what's drawn),
+    // M switches a polyline's next segment between straight and curve
+    if (RP.editMode !== 'route' && RP.activeTool !== 'constrain' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key === 'Escape' || e.key === 'Enter') {
+        e.preventDefault();
+        if (RP.poly) RP.finishPolyline();
+        else RP.cancelDrawing();
+        return;
+      }
+      if (RP.activeTool === 'polyline' && String(e.key).toLowerCase() === 'm') {
+        e.preventDefault();
+        RP.polylineToggleMode();
+        return;
+      }
+    }
+
+    // Default mode: Delete removes the selected constraint, or else the
+    // selected geometry
+    if (RP.editMode !== 'route' && RP.activeTool === 'constrain' &&
+        (e.key === 'Delete' || e.key === 'Backspace')) {
+      if (RP.selectedConstraintId != null && RP.sketch && RP.sketch.constraints[RP.selectedConstraintId]) {
+        e.preventDefault();
+        RP.deleteConstraint(RP.selectedConstraintId);
+        RP.selectedConstraintId = null;
+        if (RP.updateConstraintDetail) RP.updateConstraintDetail();
+        return;
+      }
+      if (RP.deleteSelectedGeometry && RP.deleteSelectedGeometry()) { e.preventDefault(); return; }
+    }
 
     // Constraint shortcuts, constrain tool only so they cannot collide with
     // anything else. Modifier combos (Ctrl+V etc.) are left alone.

@@ -1,10 +1,31 @@
 # Changes — 2026-12-16
 
-## Select: clicking empty canvas deselects
+## Drawing like FreeCAD's sketcher: a default mode, one-shot tools, Polyline
 
-A click on empty canvas with the Select tool (no drag) clears the
-selection - the yellow highlight, the geometry list row and the detail
-panel - like Constrain does. A press-and-drag there still pans.
+**Why:** Select and Constrain were two tools doing nearly the same thing
+with two separate selections, and drawing tools stayed on until switched.
+
+**Changed**
+- **No tool = the default mode** (what Constrain and Select were): click
+  selects, shift-click adds, a press on something already selected only
+  deselects it on release if it didn't drag; any point drags through the
+  solver with snapping (never onto its own geometry); drag empty canvas to
+  pan, click it to deselect. Constraint hotkeys and buttons are always
+  there in Sketch mode; double-click a dimension to edit it.
+- **One selection**: the canvas, the geometry list and the right-hand panel
+  share it (a list row click selects on the canvas too).
+- **Delete / Backspace** removes the selected constraint, or else the
+  selected geometry (it did nothing before).
+- **Drawing tools are one-shot** - Line, Curve, Point and the new Polyline:
+  draw one item and you're back in the default mode with it selected. Esc
+  or right-click cancels a tool. The Select and Constrain buttons are gone.
+- **Polyline** (js/ui/polyline.js): click point after point; M switches the
+  next segment between straight and curve; joined end to end, tangent where
+  a curve meets a straight (smooth_tangent_at both ways; a curve after a
+  curve starts tangent). Right-click, Esc, Enter or a double-click ends it;
+  clicking the first point closes the loop. One undo step.
+
+**Tests:** tests/polyline.js.
 
 ## Fix: deleting a curve a route drives could hang the page
 

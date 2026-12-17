@@ -253,6 +253,14 @@ All modules extend the shared `window.RP` namespace. `core.js` initializes the n
 - [x] Snap system: endpoints, intersections, 90° angle, along-line projection
 - [x] Ctrl to temporarily disable snap
 - [x] Zoom (scroll/pinch/+/-/ctrl+wheel) and pan (drag/arrow keys)
+- [x] FreeCAD-style drawing: with no tool picked you're in the default
+      mode - click / shift-click to select, drag any point (snapping),
+      drag empty space to pan, constrain with the hotkeys or buttons,
+      Delete removes. Line, Curve, Point and **Polyline** are one-shot:
+      draw one and you're back, with it selected. Polyline: click point
+      after point, M switches straight / curve (tangent where they meet),
+      right-click / Esc / Enter / double-click ends it, the first point
+      closes it
 - [x] FreeCAD-style merged constraints — one **Coincident** button (`C`)
       joins two points, pins a point to a line, or pins a point to a curve;
       one **Dimension** button (`D`) sets a line's length, the gap between

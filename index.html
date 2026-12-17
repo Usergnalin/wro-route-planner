@@ -63,13 +63,12 @@
     <section class="sidebar-section" id="tool-section">
       <div class="sidebar-title">Tool</div>
       <div class="tool-group">
-        <button id="btn-sidebar-construction" class="tool-btn sidebar-tool-btn active" data-tool="construction"><i data-icon="line"></i><span>Line</span></button>
+        <button id="btn-sidebar-construction" class="tool-btn sidebar-tool-btn" data-tool="construction" title="Line: drag from one end to the other"><i data-icon="line"></i><span>Line</span></button>
         <button id="btn-sidebar-smooth" class="tool-btn sidebar-tool-btn" data-tool="smooth" title="Curve: an arc or a smooth corner, drawn by its two ends"><i data-icon="arc"></i><span>Curve</span></button>
-        <button id="btn-sidebar-point" class="tool-btn sidebar-tool-btn" data-tool="point"><i data-icon="point"></i><span>Point</span></button>
-        <button id="btn-sidebar-select" class="tool-btn sidebar-tool-btn" data-tool="select"><i data-icon="select"></i><span>Select</span></button>
-        <button id="btn-sidebar-constrain" class="tool-btn sidebar-tool-btn wide" data-tool="constrain"><i data-icon="constrain"></i><span>Constrain</span></button>
+        <button id="btn-sidebar-polyline" class="tool-btn sidebar-tool-btn" data-tool="polyline" title="Polyline: click point after point · M switches straight / curve · right-click, Esc or Enter ends"><i data-icon="polyline"></i><span>Polyline</span></button>
+        <button id="btn-sidebar-point" class="tool-btn sidebar-tool-btn" data-tool="point" title="Point: click to place a reference point"><i data-icon="point"></i><span>Point</span></button>
       </div>
-      <div class="sidebar-hint" id="sidebar-tool-hint">Drag to draw a line</div>
+      <div class="sidebar-hint" id="sidebar-tool-hint">Click to select · shift-click adds · drag points to move · drag empty space to pan</div>
     </section>
     <section class="sidebar-section" id="snap-section">
       <button id="btn-sidebar-snap" class="switch-row active" aria-pressed="true" title="Ctrl = temporarily off">
@@ -286,6 +285,7 @@
 <script src="js/persist.js"></script>
 <script src="js/config.js"></script>
 <script src="js/ui/sketch-ui.js"></script>
+<script src="js/ui/polyline.js"></script>
 <script src="js/ui/route-ui.js"></script>
 <script src="js/ui/params-ui.js"></script>
 <script src="js/ui/sim-ui.js"></script>

@@ -418,7 +418,25 @@ RP.setConstraintValue = function(id, displayValue) {
   return true;
 };
 
+// One selection: the canvas set (sketchSelection) drives the single
+// highlighted row of the geometry list and the right-hand detail panel -
+// the most recently picked line, curve or standalone point in it.
+RP.syncListSelection = function() {
+  var sk = RP.sketch;
+  RP.selectedLineId = null;
+  if (!sk) return;
+  for (var i = RP.sketchSelection.length - 1; i >= 0; i--) {
+    var id = RP.sketchSelection[i], e = sk.entities[id];
+    if (!e) continue;
+    if (e.type !== 'point' || (RP.constructionMeta[id] && RP.constructionMeta[id].role === RP.POINT_ROLE)) {
+      RP.selectedLineId = id;
+      return;
+    }
+  }
+};
+
 RP.refreshSketchUI = function() {
+  if (RP.editMode !== 'route') RP.syncListSelection();
   if (RP.updateConstraintPanel) RP.updateConstraintPanel();
   if (RP.updateConstraintDetail) RP.updateConstraintDetail();
   if (RP.updateGeometryDetail) RP.updateGeometryDetail();
@@ -563,8 +581,8 @@ RP.drawSketchOverlay = function(ctx) {
   var fs = 12 / s;
   var i;
 
-  // Point handles, so there is something to click in constrain mode.
-  if (RP.activeTool === 'constrain') {
+  // Point handles, so there is something to grab
+  {
     var pts = RP.sketchPoints();
     for (i = 0; i < pts.length; i++) {
       var p = pts[i];
@@ -919,7 +937,7 @@ RP.updateConstraintDetail = function() {
 RP.updateConstraintPanel = function() {
   var section = document.getElementById('constraint-section');
   if (section) {
-    var visible = (RP.editMode !== 'route') && RP.activeTool === 'constrain';
+    var visible = RP.editMode !== 'route';   // the default mode, always there in Sketch
     section.style.display = visible ? '' : 'none';
     if (visible) {
       var info = RP.sketchStatusInfo();
@@ -1149,4 +1167,59 @@ RP.wireConstraintPanel = function() {
     });
   }
   RP.updateConstraintPanel();
+};
+
+// ======================================================================
+// DRAWING TOOLS ARE ONE-SHOT (like FreeCAD's sketcher)
+// ======================================================================
+// A drawing tool ends after one item: back to the default mode with what it
+// made selected, ready to constrain.
+RP.finishDrawing = function(ids) {
+  RP.setTool('constrain');
+  RP.sketchSelection = (ids || []).filter(function(id) { return RP.sketch && RP.sketch.entities[id]; });
+  RP.refreshSketchUI();
+};
+
+// Esc / right-click with a tool and nothing drawn: back to the default mode
+RP.cancelDrawing = function() {
+  RP.lineDrawing = false;
+  RP.lineDrawStart = null;
+  RP.hoverSnapPoint = null;
+  var w = RP.dom && RP.dom.wrap;
+  if (w && w.classList) w.classList.remove('drawing-route');
+  RP.setTool('constrain');
+};
+
+// Points a drag of pointId must not snap onto: its own coincidence
+// cluster and every point of geometry built on it.
+RP.dragOwnPoints = function(pointId) {
+  var sk = RP.sketch, own = {};
+  var find = RP.Sketch.coincidenceClusters(sk), key = find(pointId);
+  RP.Sketch.entityIds(sk).forEach(function(id) {
+    var e = sk.entities[id];
+    if (!e) return;
+    if (e.type === 'point') { if (find(id) === key) own[id] = true; return; }
+    var pts = RP.Sketch.pointsOf(sk, id);
+    var mine = pts.some(function(q) { return find(q) === key; });
+    if (mine) pts.forEach(function(q) { own[q] = true; });
+  });
+  return own;
+};
+
+// Delete: the selected lines, curves and standalone points (a line's own
+// end goes with its line). -> true if anything was deleted.
+RP.deleteSelectedGeometry = function() {
+  var sk = RP.sketch;
+  if (!sk || !RP.sketchSelection.length) return false;
+  var ids = RP.sketchSelection.filter(function(id) {
+    var e = sk.entities[id];
+    if (!e) return false;
+    if (e.type !== 'point') return true;
+    return !!(RP.constructionMeta[id] && RP.constructionMeta[id].role === RP.POINT_ROLE);
+  });
+  if (!ids.length) return false;
+  ids.forEach(function(id) { if (sk.entities[id]) RP.removeConstructionLine(id); });
+  RP.clearSketchSelection();
+  RP.refreshSketchUI();
+  return true;
 };

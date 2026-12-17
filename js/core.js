@@ -86,7 +86,7 @@ RP.nextSegId = 1;   // segment id counter
 RP.nextRouteId = 1;
 
 // Active tool: 'construction' | 'route'
-RP.activeTool = 'construction';
+RP.activeTool = 'constrain';
 // The old route CREATION tools spoke the node/segment model, which is now
 // a derived read-only view. Their handlers are gone and their job belongs
 // to Route mode; this guard stops a stale save or a bookmarked call from
@@ -95,8 +95,8 @@ RP.ROUTE_EDIT_LOCKED = true;
 RP.LOCKED_TOOLS = { route: 1, freehand: 1, checkpoint: 1 };
 
 RP.TOOL_LABELS = {
-  construction: 'Construction', select: 'Select', smooth: 'Curve',
-  point: 'Point', constrain: 'Constrain'
+  construction: 'Line', select: 'Select', smooth: 'Curve', polyline: 'Polyline',
+  point: 'Point', constrain: 'Select'
 };
 
 // Code configuration — see RP.CODE_CONFIG_FIELDS below, defined further
@@ -658,6 +658,10 @@ RP.setTool = function(tool) {
     return;
   }
   if (tool === 'arc') tool = 'smooth';   // arcs are curves now
+  // No tool picked = the default mode: select, drag, constrain, pan. Its
+  // key stays 'constrain'; 'select' (the old separate tool) is the same.
+  if (!tool || tool === 'select') tool = 'constrain';
+  if (RP.finishPolyline && RP.poly && tool !== 'polyline') RP.finishPolyline(true);
   RP.activeTool = tool;
   // Update top-bar tool buttons and sidebar tool buttons in one pass.
   var btns = document.querySelectorAll('.tool-btn[data-tool], .sidebar-tool-btn[data-tool]');
@@ -667,18 +671,19 @@ RP.setTool = function(tool) {
   // Update sidebar hint.
   var hint = document.getElementById('sidebar-tool-hint');
   if (hint) {
-    if (tool === 'construction') hint.textContent = 'Drag to draw a line';
-    else if (tool === 'select') hint.textContent = 'Click dots/endpoints to move';
-    else if (tool === 'point') hint.textContent = 'Click to place a reference point';
-    else if (tool === 'smooth') hint.textContent = 'Drag from one end to the other · between two line ends it joins them smoothly · drag the corner point to shape it';
-    else if (tool === 'constrain') hint.textContent = 'Click geometry to select · shift-click adds · drag points to move';
+    if (tool === 'construction') hint.textContent = 'Drag to draw a line · Esc / right-click cancels';
+    else if (tool === 'point') hint.textContent = 'Click to place a reference point · Esc / right-click cancels';
+    else if (tool === 'smooth') hint.textContent = 'Drag from one end to the other · between two line ends it joins them smoothly · Esc / right-click cancels';
+    else if (tool === 'polyline') hint.textContent = 'Click point after point · M: straight / curve · right-click, Esc or Enter ends · click the first point to close';
+    else if (tool === 'constrain') hint.textContent = 'Click to select · shift-click adds · drag points to move · drag empty space to pan · Del deletes';
   }
   // Cancel any in-progress drawing when switching tools.
   RP.lineDrawing = false;
   RP.lineDrawStart = null;
   RP.hoverSnapPoint = null;
-  // Sketch selection only makes sense in constrain mode.
-  if (tool !== 'constrain' && RP.clearSketchSelection) RP.clearSketchSelection();
+  // A drawing tool starts from a clean selection; back in the default mode
+  // the selection is kept (a finished drawing selects what it made).
+  if (tool !== 'constrain' && RP.clearSketchSelection) { RP.clearSketchSelection(); RP.selectedLineId = null; }
   if (RP.updateConstraintPanel) RP.updateConstraintPanel();
   RP.updateInfoPanel();
   RP.render();

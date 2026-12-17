@@ -1,0 +1,107 @@
+/* ========================================================================
+   polyline.js - The Polyline tool and one-shot drawing (js/ui/polyline.js,
+   RP.finishDrawing / RP.deleteSelectedGeometry in js/ui/sketch-ui.js).
+
+     node tests/polyline.js
+   ======================================================================== */
+'use strict';
+
+const { loadApp, appFiles, makeRunner, assert, assertClose } = require('./harness');
+
+const { check, report } = makeRunner('polyline + default mode');
+
+function fresh() {
+  const RP = loadApp(appFiles()).RP;
+  ['render', 'updateLayerList', 'updateInfoPanel', 'updateInstructions',
+   'updateConstraintPanel', 'updateRouteSelect', 'updateSideRouteList']
+    .forEach(k => { RP[k] = function () {}; });
+  RP.calibration = { pixelsPerMm: 2 };
+  RP.imgNaturalW = 2000;
+  RP.imgNaturalH = 1200;
+  RP.scale = 1;
+  RP.resetSketch();
+  RP.undoStack = [];
+  RP.redoStack = [];
+  RP.setTool('constrain');
+  return RP;
+}
+const dir = (sk, P, Q) => Math.atan2(sk.entities[Q].y - sk.entities[P].y, sk.entities[Q].x - sk.entities[P].x);
+
+check('the default mode is no drawing tool', () => {
+  const RP = fresh();
+  assert(RP.activeTool === 'constrain', RP.activeTool);
+  RP.setTool('select');
+  assert(RP.activeTool === 'constrain', 'the old Select tool is the default mode');
+});
+
+check('a polyline: straight, curve (M), straight - joined and tangent where a curve meets a straight', () => {
+  const RP = fresh();
+  RP.setTool('polyline');
+  RP.polylineClick(100, 300, 1);
+  RP.polylineClick(400, 300, 1);           // straight
+  RP.polylineToggleMode();
+  RP.polylineClick(600, 450, 1);           // curve, leaving along the straight
+  RP.polylineToggleMode();
+  RP.polylineClick(650, 700, 1);           // straight, leaving along the curve
+  RP.finishPolyline();
+  const sk = RP.sketch;
+  assert(RP.activeTool === 'constrain', 'back to the default mode');
+  const ents = RP.sketchSelection.map(id => sk.entities[id]);
+  assert(JSON.stringify(ents.map(e => e.type)) === JSON.stringify(['line', 'smooth', 'line']), 'chain selected: ' + ents.map(e => e.type));
+  const [l1, cv, l2] = ents;
+  const find = RP.Sketch.coincidenceClusters(sk);
+  assert(find(l1.p2) === find(cv.p1) && find(cv.p2) === find(l2.p1), 'joined end to end');
+  assertClose(dir(sk, l1.p1, l1.p2), dir(sk, cv.p1, cv.vertex), 1e-6, 'curve leaves along the first straight');
+  assertClose(dir(sk, cv.vertex, cv.p2), dir(sk, l2.p1, l2.p2), 1e-6, 'second straight leaves along the curve');
+  const tan = RP.Sketch.constraintIds(sk).filter(id => sk.constraints[id].type === 'smooth_tangent_at');
+  assert(tan.length === 2, 'both joins held tangent, got ' + tan.length);
+  assert(sk.status !== 'conflict', sk.status);
+  assert(RP.undoStack.length === 1, 'one undo step for the whole polyline');
+});
+
+check('clicking the first point again closes the loop and ends it', () => {
+  const RP = fresh();
+  RP.setTool('polyline');
+  RP.polylineClick(100, 100, 1);
+  RP.polylineClick(400, 100, 1);
+  RP.polylineClick(400, 400, 1);
+  const first = RP.sketch.entities[RP.poly.firstPointId];
+  RP.polylineClick(first.x + 1, first.y + 1, 1);   // snaps onto it
+  assert(!RP.poly && RP.activeTool === 'constrain', 'ended');
+  const sk = RP.sketch, ids = RP.sketchSelection;
+  assert(ids.length === 3, 'three sides');
+  const find = RP.Sketch.coincidenceClusters(sk);
+  assert(find(sk.entities[ids[2]].p2) === find(sk.entities[ids[0]].p1), 'closed');
+});
+
+check('a double-click ends it; a click on the same spot adds nothing', () => {
+  const RP = fresh();
+  RP.setTool('polyline');
+  RP.polylineClick(100, 100, 1);
+  RP.polylineClick(300, 100, 1);
+  RP.polylineClick(300, 100, 2);
+  assert(!RP.poly && RP.sketchSelection.length === 1, 'one segment, ended');
+});
+
+check('one-shot: a drawn line ends the tool with it selected; Delete removes the selection', () => {
+  const RP = fresh();
+  RP.setTool('construction');
+  const m = RP.addConstructionLine(0, 0, 200, 0);
+  RP.finishDrawing([m.line.id]);
+  assert(RP.activeTool === 'constrain' && RP.sketchSelection[0] === m.line.id, 'selected in the default mode');
+  RP.syncListSelection();
+  assert(RP.selectedLineId === m.line.id, 'and in the geometry list');
+  assert(RP.deleteSelectedGeometry(), 'deleted');
+  assert(!RP.sketch.entities[m.line.id] && RP.sketchSelection.length === 0, 'gone, nothing selected');
+});
+
+check('a drag never snaps onto the dragged point\'s own geometry', () => {
+  const RP = fresh();
+  const m = RP.addConstructionLine(0, 0, 200, 0);
+  const own = RP.dragOwnPoints(m.line.p2);
+  assert(own[m.line.p1] && own[m.line.p2], 'both ends of its line');
+  const other = RP.addConstructionLine(0, 100, 200, 100);
+  assert(!own[other.line.p1], 'not other geometry');
+});
+
+if (!report()) process.exitCode = 1;

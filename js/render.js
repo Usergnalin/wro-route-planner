@@ -646,6 +646,9 @@ RP.render = function() {
     ctx.stroke();
   }
 
+  // --- Polyline: the next segment ---
+  if (RP.drawPolylinePreview) RP.drawPolylinePreview(ctx);
+
   // --- Line drawing preview ---
   if (RP.lineDrawing && RP.lineDrawStart) {
     var previewEnd = RP.hoverSnapPoint || RP.lastMouseImg || RP.lineDrawStart;
