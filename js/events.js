@@ -170,10 +170,8 @@ RP.initEvents = function() {
         return;
       }
 
-      // Nothing grabbable here — pan. A click that doesn't move (checked
-      // on mouseup) deselects instead, like clicking empty space anywhere.
+      // Nothing grabbable here — pan.
       RP.isDragging = true;
-      RP.panDeselects = true;
       wrap.classList.add('dragging');
       RP.dragStartX = e.clientX;
       RP.dragStartY = e.clientY;
@@ -470,17 +468,7 @@ RP.initEvents = function() {
     if (RP.isDragging) {
       RP.isDragging = false;
       wrap.classList.remove('dragging');
-      // Select tool: a click on empty canvas (no drag) deselects
-      var still = Math.hypot(e.clientX - RP.dragStartX, e.clientY - RP.dragStartY) < 4;
-      if (RP.panDeselects && still && RP.selectedLineId != null) {
-        RP.selectedLineId = null;
-        if (RP.updateLayerList) RP.updateLayerList();
-        if (RP.updateGeometryDetail) RP.updateGeometryDetail();
-        RP.updateInfoPanel();
-        RP.render();
-      }
     }
-    RP.panDeselects = false;
   });
 
   // ======================================================================

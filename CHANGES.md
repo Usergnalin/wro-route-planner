@@ -1,11 +1,5 @@
 # Changes — 2026-12-16
 
-## Select: clicking empty canvas deselects
-
-A click on empty canvas with the Select tool (no drag) clears the
-selection - the yellow highlight, the geometry list row and the detail
-panel - like Constrain does. A press-and-drag there still pans.
-
 ## Fix: deleting a curve a route drives could hang the page
 
 **Why:** a route's drawn segments are a derived view of its moves, and
