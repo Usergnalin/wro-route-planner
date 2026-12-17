@@ -750,7 +750,16 @@ RP.initEvents = function() {
   var toolBtns = document.querySelectorAll('[data-tool]');
   for (var tb = 0; tb < toolBtns.length; tb++) {
     (function(btn) {
-      btn.addEventListener('click', function() { RP.setTool(btn.dataset.tool); });
+      btn.addEventListener('click', function() {
+        // The active tool's button again ends it, like Esc (a polyline
+        // keeps what's drawn)
+        if (btn.dataset.tool === RP.activeTool && RP.activeTool !== 'constrain') {
+          if (RP.poly) RP.finishPolyline();
+          else RP.cancelDrawing();
+          return;
+        }
+        RP.setTool(btn.dataset.tool);
+      });
     })(toolBtns[tb]);
   }
 

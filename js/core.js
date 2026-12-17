@@ -671,10 +671,10 @@ RP.setTool = function(tool) {
   // Update sidebar hint.
   var hint = document.getElementById('sidebar-tool-hint');
   if (hint) {
-    if (tool === 'construction') hint.textContent = 'Drag to draw a line · Esc / right-click cancels';
-    else if (tool === 'point') hint.textContent = 'Click to place a reference point · Esc / right-click cancels';
-    else if (tool === 'smooth') hint.textContent = 'Drag from one end to the other · between two line ends it joins them smoothly · Esc / right-click cancels';
-    else if (tool === 'polyline') hint.textContent = 'Click point after point · M: straight / curve · right-click, Esc or Enter ends · click the first point to close';
+    if (tool === 'construction') hint.textContent = 'Drag to draw a line · Esc / right-click / its button again cancels';
+    else if (tool === 'point') hint.textContent = 'Click to place a reference point · Esc / right-click / its button again cancels';
+    else if (tool === 'smooth') hint.textContent = 'Drag from one end to the other · between two line ends it joins them smoothly · Esc / right-click / its button again cancels';
+    else if (tool === 'polyline') hint.textContent = 'Click point after point · M: straight / curve · right-click, Esc, Enter or its button again ends · click the first point to close';
     else if (tool === 'constrain') hint.textContent = 'Click to select · shift-click adds · drag points to move · drag empty space to pan · Del deletes';
   }
   // Cancel any in-progress drawing when switching tools.
