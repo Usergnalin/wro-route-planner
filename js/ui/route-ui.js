@@ -100,6 +100,10 @@ RP.setEditMode = function(mode) {
 
   if (mode === 'route') {
     RP._lastSketchTool = 'constrain';   // back in Sketch mode: the default mode, no tool
+    // Leaving Sketch mode ends any drawing tool, as Esc would: a polyline
+    // keeps what's drawn, a half-drawn line is dropped
+    if (RP.poly && RP.finishPolyline) RP.finishPolyline(true);
+    if (RP.activeTool !== 'constrain' && RP.setTool) RP.setTool('constrain');
     if (RP.clearSketchSelection) RP.clearSketchSelection();
     RP.sketchDrag = null;
     RP.elementDrag = null;

@@ -104,4 +104,20 @@ check('a drag never snaps onto the dragged point\'s own geometry', () => {
   assert(!own[other.line.p1], 'not other geometry');
 });
 
+check('going to Route mode ends the drawing tool, keeping a polyline drawn so far', () => {
+  const RP = fresh();
+  RP.setTool('polyline');
+  RP.polylineClick(100, 100, 1);
+  RP.polylineClick(300, 100, 1);
+  RP.setEditMode('route');
+  assert(RP.activeTool === 'constrain', 'tool ended: ' + RP.activeTool);
+  assert(!RP.poly, 'no polyline in progress');
+  assert(RP.lines.length === 1, 'the segment drawn is kept');
+  RP.setEditMode('sketch');
+  RP.setTool('construction');
+  RP.lineDrawing = true; RP.lineDrawStart = { x: 0, y: 0, snap: null };
+  RP.setEditMode('route');
+  assert(RP.activeTool === 'constrain' && !RP.lineDrawing, 'a line tool too');
+});
+
 if (!report()) process.exitCode = 1;
