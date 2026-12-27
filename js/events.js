@@ -130,6 +130,17 @@ RP.initEvents = function() {
     if (RP.activeTool === 'constrain') {
       if (!RP.img) return;
       var pCon = RP.screenToImage(e.clientX, e.clientY);
+      // A pick tab selects its geometry, like clicking that geometry
+      var tab = RP.pickTabAt(pCon.x, pCon.y);
+      if (tab) {
+        if (!e.shiftKey) RP.sketchSelection = [tab.id];
+        else if (RP.isSketchSelected(tab.id)) RP.sketchSelection.splice(RP.sketchSelection.indexOf(tab.id), 1);
+        else RP.sketchSelection.push(tab.id);
+        RP.refreshSketchUI();
+        if (RP.selectedLineId === tab.id) RP.focusGeometryInList(tab.id);
+        return;
+      }
+      RP.closePickTabs();
       // Constraint badges are clickable, which highlights them in the list.
       var badgeId = RP.badgeHitTest ? RP.badgeHitTest(pCon.x, pCon.y) : null;
       if (badgeId != null) {
@@ -288,11 +299,13 @@ RP.initEvents = function() {
       }
 
       // Geometry under the cursor (no tool, sketch mode): highlighted, and
-      // shows its badges and values when they're set to 'On hover'
+      // shows its badges and values when they're set to 'On hover'. Resting
+      // where several overlap opens tabs to pick one (js/ui/pick-tabs.js).
       var geoHover = null;
       if (RP.editMode !== 'route' && RP.activeTool === 'constrain' && wrap.contains(e.target)) {
-        var gh = RP.sketchHitTest(p4.x, p4.y);
-        geoHover = gh ? gh.id : null;
+        geoHover = RP.pickTabsMove(p4.x, p4.y);
+      } else if (RP.pickTabs) {
+        RP.closePickTabs();
       }
       if (geoHover !== RP.canvasHoverId) {
         RP.canvasHoverId = geoHover;
@@ -678,6 +691,7 @@ RP.initEvents = function() {
   // WHEEL ZOOM
   // ======================================================================
   wrap.addEventListener('wheel', function(e) {
+    RP.closePickTabs();
     e.preventDefault();
     if (!RP.img) return;
     var factor = e.deltaY < 0 ? 1.15 : 0.87;

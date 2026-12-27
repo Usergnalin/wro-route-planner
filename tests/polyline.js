@@ -187,4 +187,29 @@ check('display settings: badges and values on hover / on select', () => {
   assert(RP.display.values === 'hover', 'bad values ignored');
 });
 
+check('pick tabs: one per overlapping line, none clashing, none for a lone line', () => {
+  const RP = fresh();
+  const a = RP.addConstructionLine(0, 100, 400, 100).line;
+  const b = RP.addConstructionLine(0, 100, 400, 100).line;     // right on top of a
+  const c = RP.addConstructionLine(200, 0, 200, 300).line;     // crossing both
+  RP.addConstructionLine(0, 250, 120, 250);
+  RP.rebuildLines();
+  assert(!RP.openPickTabs(50, 250), 'one line: no tabs');
+  const pt = RP.openPickTabs(201, 101);
+  assert(pt && pt.tabs.length === 3, 'three tabs, got ' + (pt && pt.tabs.length));
+  const ids = pt.tabs.map(t => t.id).sort();
+  assert(JSON.stringify(ids) === JSON.stringify([a.id, b.id, c.id].sort()), 'one for each');
+  for (let i = 0; i < pt.tabs.length; i++)
+    for (let j = i + 1; j < pt.tabs.length; j++) {
+      const p = pt.tabs[i], q = pt.tabs[j];
+      assert(Math.abs(p.x - q.x) >= (p.w + q.w) / 2 || Math.abs(p.y - q.y) >= (p.h + q.h) / 2, 'tabs ' + p.label + ' and ' + q.label + ' overlap');
+    }
+  const tc = pt.tabs.find(t => t.id === c.id);
+  assertClose(tc.x, 200, 1e-6, 'the vertical line\'s tab sits on it');
+  assert(RP.pickTabAt(tc.x, tc.y).id === c.id, 'hit test');
+  assert(/^L\d+$/.test(tc.label), 'named like the list: ' + tc.label);
+  RP.closePickTabs();
+  assert(!RP.pickTabs, 'closed');
+});
+
 if (!report()) process.exitCode = 1;

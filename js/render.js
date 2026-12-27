@@ -750,6 +750,7 @@ RP.render = function() {
 
   // Constraint badges and point handles, drawn last so they sit on top.
   if (RP.drawSketchOverlay) RP.drawSketchOverlay(ctx);
+  if (RP.drawPickTabs && RP.activeTool === 'constrain') RP.drawPickTabs(ctx);
 
   ctx.restore();
 

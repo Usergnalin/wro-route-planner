@@ -1,5 +1,23 @@
 # Changes — 2026-12-16
 
+## Pick tabs: choosing between overlapping geometry
+
+**Why:** where lines and curves overlap a click picks whichever is nearest,
+and getting at another one meant hiding things.
+
+**Added** (js/ui/pick-tabs.js)
+- With no tool, rest the cursor (~0.2 s) where 2 or more lines, curves or
+  points are within reach: each gets a small tab with its geometry-list
+  name (L12, C4, P2), on that geometry near the cursor, slid along it until
+  no tabs overlap - so lines drawn on top of each other get one each.
+- Hovering a tab highlights its geometry (and shows its badges / values in
+  *On hover*); clicking selects it, shift-click adds or removes.
+- The layout stays put while the cursor is near where they opened or on a
+  tab; moving away, a press elsewhere, zooming or picking a tool closes
+  them. Not shown over a point handle - a click there takes the point.
+
+**Tests:** tests/polyline.js (pick tabs).
+
 ## Display settings: badges and values on hover / on select
 
 **Why:** on a busy mat every length and constraint badge at once is
