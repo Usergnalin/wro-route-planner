@@ -202,13 +202,18 @@ check('tabs: one on every line, in the middle; overlapping ones slide apart', ()
   assertClose(t(a.id).y, 150, 1e-6, 'the first of the pile keeps the middle');
   for (let i = 0; i < tabs.length; i++)
     for (let j = i + 1; j < tabs.length; j++)
-      assert(Math.hypot(tabs[i].x - tabs[j].x, tabs[i].y - tabs[j].y) > 8, 'tabs ' + i + ' and ' + j + ' on top of each other');
+      assert(Math.hypot(tabs[i].x - tabs[j].x, tabs[i].y - tabs[j].y) > tabs[i].w, 'tabs ' + i + ' and ' + j + ' on top of each other');
   assertClose(t(b.id).x, 104, 1e-6, 'a moved tab stays on its own line');
   RP._geoTabs = tabs;
   const tb = t(b.id);
   const hit = RP.pickTabAt(tb.x + tb.nx * 3, tb.y + tb.ny * 3);
   assert(hit && hit.id === b.id, 'hit test');
   assert(RP.geoShortName(b.id) === 'L3', RP.geoShortName(b.id));
+  const big = RP.tabSize().d * RP.scale;          // on screen
+  RP.scale = 0.2;
+  assert(RP.tabSize().d * RP.scale < big, 'smaller on screen zoomed out');
+  assertClose(RP.tabSize().d, 26 * 2, 1e-9, 'on the mat: 26 mm at 2 px/mm');
+  RP.scale = 1;
   RP.setDisplay('tabs', 'off');
   assert(RP.layoutGeoTabs().length === 0, 'hidden');
   RP.setDisplay('tabs', 'on');

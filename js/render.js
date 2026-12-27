@@ -43,14 +43,19 @@ RP.render = function() {
   // Sketch geometry: a solid line with a thin black outline, so it reads on
   // a colourful mat whatever colour is underneath. Route mode keeps its
   // dimmed dashed guides.
-  function strokeOutlined(color, width, trace) {
+  // tab: the geometry's pick tab, drawn in the same two passes so the
+  // outline runs round line and tab as one shape
+  function strokeOutlined(color, width, trace, tab) {
+    var o = 1 / RP.scale;
     ctx.setLineDash([]);
     ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-    ctx.lineWidth = width + 2 / RP.scale;
+    ctx.lineWidth = width + 2 * o;
     trace(); ctx.stroke();
+    if (tab) RP.strokeTab(ctx, tab, o);
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     trace(); ctx.stroke();
+    if (tab) RP.strokeTab(ctx, tab, 0);
   }
 
   // --- Draw construction lines ---
@@ -58,10 +63,17 @@ RP.render = function() {
   // draws, so the same line is not rendered twice with two meanings.
   var inRouteMode = RP.editMode === 'route';
   var routeRefs = (inRouteMode && RP.routeReferencedEntities) ? RP.routeReferencedEntities() : {};
-  for (var li = 0; li < RP.lines.length; li++) {
-    var l = RP.lines[li];
-    if (l.visible === false) continue;
-    if (inRouteMode && routeRefs[l.id]) continue;
+  // Each line and curve is drawn by one function, its tab in the same
+  // outline (js/ui/pick-tabs.js); what's selected or hovered is drawn last,
+  // so it's on top of whatever it overlaps.
+  var tabFor = {};
+  RP._geoTabs = RP.layoutGeoTabs ? RP.layoutGeoTabs() : [];
+  RP._geoTabs.forEach(function(t) { tabFor[t.id] = t; });
+  function geoRank(id) {
+    if (RP.hoverGeoId === id || RP.canvasHoverId === id) return 2;
+    return (RP.selectedLineId === id || (RP.isSketchSelected && RP.isSketchSelected(id))) ? 1 : 0;
+  }
+  function drawLineView(l) {
     var isSel = RP.selectedLineId === l.id ||
                 (RP.isSketchSelected ? RP.isSketchSelected(l.id) : false);
     // Unselected construction geometry is tinted by solver status:
@@ -96,18 +108,14 @@ RP.render = function() {
       traceLine(); ctx.stroke();
       ctx.setLineDash([]);
     } else {
-      strokeOutlined(color, width, traceLine);
+      strokeOutlined(color, width, traceLine, tabFor[l.id]);
     }
     // Labels are NOT drawn here. Length text and constraint badges are
     // laid out together by RP.drawSketchOverlay so they cannot overlap.
   }
 
-  // --- Draw construction curves (arcs and smooth corners) ---
-  var smList = RP.smooths || [];
-  for (var smi = 0; smi < smList.length; smi++) {
-    var smc = smList[smi];
-    if (smc.visible === false) continue;
-    if (inRouteMode && routeRefs[smc.id]) continue;
+  // --- Construction curves (arcs and smooth corners) ---
+  function drawCurveView(smc) {
     var smSel = RP.selectedLineId === smc.id ||
                 (RP.isSketchSelected ? RP.isSketchSelected(smc.id) : false);
     var smHover = RP.hoverGeoId === smc.id || RP.canvasHoverId === smc.id;
@@ -132,7 +140,7 @@ RP.render = function() {
       ctx.setLineDash([]);
     }
     var spts = RP.Sketch.smoothPoints(RP.sketch, RP.sketch.entities[smc.id], 48);
-    if (spts.length < 2) continue;
+    if (spts.length < 2) return;
     var smWidth = (smHover ? 4.5 : (smSel ? 3 : 2)) / RP.scale;
     var traceCurve = function() {
       ctx.beginPath();
@@ -146,9 +154,22 @@ RP.render = function() {
       traceCurve(); ctx.stroke();
       ctx.setLineDash([]);
     } else {
-      strokeOutlined(smColor, smWidth, traceCurve);
+      strokeOutlined(smColor, smWidth, traceCurve, tabFor[smc.id]);
     }
   }
+  var smList = RP.smooths || [];
+  var geoQueue = [];
+  RP.lines.forEach(function(l) {
+    if (l.visible === false || (inRouteMode && routeRefs[l.id])) return;
+    geoQueue.push({ rank: geoRank(l.id), draw: function() { drawLineView(l); } });
+  });
+  smList.forEach(function(smc) {
+    if (smc.visible === false || (inRouteMode && routeRefs[smc.id])) return;
+    geoQueue.push({ rank: geoRank(smc.id), draw: function() { drawCurveView(smc); } });
+  });
+  [0, 1, 2].forEach(function(rank) {
+    geoQueue.forEach(function(g) { if (g.rank === rank) g.draw(); });
+  });
 
   // --- Draw standalone points ---
   // Drawn as a small ring with a centre dot so they read as a marked
@@ -749,9 +770,8 @@ RP.render = function() {
   if (RP.drawSimOverlay) RP.drawSimOverlay(ctx);
 
   // Constraint badges and point handles, drawn last so they sit on top.
-  // Tabs under the point handles and annotations
-  if (RP.drawGeoTabs) RP.drawGeoTabs(ctx);
   if (RP.drawSketchOverlay) RP.drawSketchOverlay(ctx);
+  if (RP.drawGeoTabs) RP.drawGeoTabs(ctx);   // the hovered tab's name
 
   ctx.restore();
 

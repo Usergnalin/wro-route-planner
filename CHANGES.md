@@ -7,11 +7,15 @@ and getting at another one meant hiding things.
 
 **Added** (js/ui/pick-tabs.js)
 - Every visible line and curve has a small tab out of its middle (a curve:
-  its apex), on the side away from its value and badges, white with a black
-  outline like the line. Where tabs would land on each other - parallel
-  lines close together, lines on top of each other - they slide apart
-  along their own geometry so each stays visible. Laid out in screen
-  pixels every render, so it holds at any zoom.
+  its apex), on the side away from its value and badges. It's part of the
+  line: same colour, one outline round both, so a selected line's tab is
+  yellow and joined to it. Where tabs would overlap - parallel lines close
+  together, lines on top of each other - they slide apart along their own
+  geometry so each stays visible.
+- Sized on the mat (9 x 26 mm), so they shrink as you zoom out; capped at
+  26 px deep zoomed in, and gone when zoomed out to under ~1.5 px.
+- Selected and hovered geometry is drawn on top of what it overlaps
+  (hovered over selected).
 - Hovering a tab highlights its geometry and shows its list name (L12,
   C4); clicking selects it, shift-click adds or removes.
 
