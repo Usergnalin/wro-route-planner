@@ -1,5 +1,77 @@
 # Changes — 2026-12-16
 
+## Geometry tabs: choosing between overlapping geometry; Config dialog
+
+**Why:** where lines and curves overlap a click picks whichever is nearest,
+and getting at another one meant hiding things.
+
+**Added** (js/ui/pick-tabs.js)
+- Every visible line and curve has a small tab out of its middle (a curve:
+  its apex), on the side away from its value and badges. It's part of the
+  line: same colour, one outline round both, so a selected line's tab is
+  yellow and joined to it. Where tabs would overlap - parallel lines close
+  together, lines on top of each other - they slide apart along their own
+  geometry so each stays visible. A line a route runs along shows the
+  route's colour, and so does its tab.
+- Sized on the mat (4.5 x 13 mm), so they shrink as you zoom out; capped at
+  13 px deep zoomed in, and gone when zoomed out to under 3 px deep.
+- Selected and hovered geometry is drawn on top of what it overlaps
+  (hovered over selected).
+- Hovering a tab highlights its geometry and shows its list name (L12,
+  C4); clicking selects it, shift-click adds or removes.
+
+**Changed**
+- **Robot & Code is now Config**, with a third tab, **Display**: the
+  Badges and Values settings (moved out of the Sketch sidebar) and Tabs
+  shown / hidden. All saved with the project.
+
+**Tests:** tests/polyline.js (tabs).
+
+## Display settings: badges and values on hover / on select
+
+**Why:** on a busy mat every length and constraint badge at once is
+clutter, and hiding lines to get at the one you want costs time in
+competition.
+
+**Added**
+- **Badges** and **Values** settings (now in Config > Display): *Always*
+  (as before), *On hover* (the default: the geometry under the cursor, and anything
+  selected) or *On select* (only what is selected). A selected line or
+  curve also shows its ends' badges; a constraint picked in the list
+  always shows. Saved with the project (the app keeps nothing in browser
+  storage).
+- **Hover highlight on the canvas**: with no tool, the line, curve or point
+  under the cursor is highlighted like a geometry-list hover.
+
+**Tests:** tests/polyline.js (display settings).
+
+## Drawing like FreeCAD's sketcher: a default mode, one-shot tools, Polyline
+
+**Why:** Select and Constrain were two tools doing nearly the same thing
+with two separate selections, and drawing tools stayed on until switched.
+
+**Changed**
+- **No tool = the default mode** (what Constrain and Select were): click
+  selects, shift-click adds, a press on something already selected only
+  deselects it on release if it didn't drag; any point drags through the
+  solver with snapping (never onto its own geometry); drag empty canvas to
+  pan, click it to deselect. Constraint hotkeys and buttons are always
+  there in Sketch mode; double-click a dimension to edit it.
+- **One selection**: the canvas, the geometry list and the right-hand panel
+  share it (a list row click selects on the canvas too).
+- **Delete / Backspace** removes the selected constraint, or else the
+  selected geometry (it did nothing before).
+- **Drawing tools are one-shot** - Line, Curve, Point and the new Polyline:
+  draw one item and you're back in the default mode with it selected. Esc
+  or right-click cancels a tool. The Select and Constrain buttons are gone.
+- **Polyline** (js/ui/polyline.js): click point after point; M switches the
+  next segment between straight and curve; joined end to end, tangent where
+  a curve meets a straight (smooth_tangent_at both ways; a curve after a
+  curve starts tangent). Right-click, Esc, Enter or a double-click ends it;
+  clicking the first point closes the loop. One undo step.
+
+**Tests:** tests/polyline.js.
+
 ## Fix: deleting a curve a route drives could hang the page
 
 **Why:** a route's drawn segments are a derived view of its moves, and

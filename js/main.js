@@ -24,7 +24,7 @@ var RP = window.RP || {};
   RP.updateLayerList();
   RP.updateRobotUI();
   RP.updateCodeConfigUI();
-  RP.setTool('construction');
+  RP.setTool('constrain');   // the default mode: no drawing tool
   RP.updateDocUI();
   RP.updateInfoPanel();
   RP.dom.sidePanels.style.display = '';

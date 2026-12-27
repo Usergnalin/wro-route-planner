@@ -421,7 +421,14 @@ RP.updateLayerList = function() {
         if (line.visible === false) lbl.classList.add('is-off');
         lbl.title = lbl.textContent;
         lbl.onclick = function() {
-          RP.selectedLineId = (RP.selectedLineId === line.id) ? null : line.id;
+          // One selection with the canvas: in Sketch mode this picks it there too
+          var off = RP.selectedLineId === line.id;
+          if (RP.editMode !== 'route' && RP.refreshSketchUI) {
+            RP.sketchSelection = off ? [] : [line.id];
+            RP.refreshSketchUI();
+            return;
+          }
+          RP.selectedLineId = off ? null : line.id;
           RP.updateLayerList(); RP.render();
         };
         // Hover previews what a click would pick. Only the canvas is

@@ -71,7 +71,7 @@ RP.updateSimPanel = function() {
     hintEl.textContent = n === 0
       ? (drift > 0
           ? 'Body swept along the route, turns included, grown by drift as it goes.'
-          : 'Body swept along the route, turns included. Drift is off — set it in Robot & Code to allow for dead-reckoning error.')
+          : 'Body swept along the route, turns included. Drift is off — set it in Config to allow for dead-reckoning error.')
       : 'Click one to jump to it. Warnings only — nothing is blocked.';
   }
   if (n === 0) return;

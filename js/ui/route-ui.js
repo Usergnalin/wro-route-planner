@@ -10,7 +10,7 @@
 var RP = window.RP || {};
 
 RP.editMode = 'sketch';          // 'sketch' | 'route'
-RP._lastSketchTool = 'construction';
+RP._lastSketchTool = 'constrain';
 
 // The selection is an ACTION of any type. `selectedMoveId` is a
 // move-only view of it, which is what render and the move panel want: it
@@ -99,7 +99,11 @@ RP.setEditMode = function(mode) {
   if (mode === 'route' && RP.activeDocId !== RP.DOC_MAT) RP.switchDoc(RP.DOC_MAT);
 
   if (mode === 'route') {
-    RP._lastSketchTool = RP.activeTool || 'construction';
+    RP._lastSketchTool = 'constrain';   // back in Sketch mode: the default mode, no tool
+    // Leaving Sketch mode ends any drawing tool, as Esc would: a polyline
+    // keeps what's drawn, a half-drawn line is dropped
+    if (RP.poly && RP.finishPolyline) RP.finishPolyline(true);
+    if (RP.activeTool !== 'constrain' && RP.setTool) RP.setTool('constrain');
     if (RP.clearSketchSelection) RP.clearSketchSelection();
     RP.sketchDrag = null;
     RP.elementDrag = null;

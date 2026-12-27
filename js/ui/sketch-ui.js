@@ -15,8 +15,10 @@ RP.sketchSelection = [];
 
 RP.SKETCH_STATUS = {
   // color is for the canvas; tone is the panel's name for the same meaning.
-  empty:     { color: '#44ff44', tone: 'ok',   text: 'Empty' },
-  under:     { color: '#44ff44', tone: 'ok',   text: 'Under-constrained' },
+  // Under-constrained geometry is plain white (outlined in black on the
+  // canvas, so it reads on a busy mat); the other states tint it.
+  empty:     { color: '#ffffff', tone: 'ok',   text: 'Empty' },
+  under:     { color: '#ffffff', tone: 'ok',   text: 'Under-constrained' },
   full:      { color: '#66ccff', tone: 'info', text: 'Fully constrained' },
   redundant: { color: '#ffaa44', tone: 'warn', text: 'Redundant constraints' },
   conflict:  { color: '#ff4444', tone: 'bad',  text: 'Conflicting constraints' }
@@ -418,7 +420,25 @@ RP.setConstraintValue = function(id, displayValue) {
   return true;
 };
 
+// One selection: the canvas set (sketchSelection) drives the single
+// highlighted row of the geometry list and the right-hand detail panel -
+// the most recently picked line, curve or standalone point in it.
+RP.syncListSelection = function() {
+  var sk = RP.sketch;
+  RP.selectedLineId = null;
+  if (!sk) return;
+  for (var i = RP.sketchSelection.length - 1; i >= 0; i--) {
+    var id = RP.sketchSelection[i], e = sk.entities[id];
+    if (!e) continue;
+    if (e.type !== 'point' || (RP.constructionMeta[id] && RP.constructionMeta[id].role === RP.POINT_ROLE)) {
+      RP.selectedLineId = id;
+      return;
+    }
+  }
+};
+
 RP.refreshSketchUI = function() {
+  if (RP.editMode !== 'route') RP.syncListSelection();
   if (RP.updateConstraintPanel) RP.updateConstraintPanel();
   if (RP.updateConstraintDetail) RP.updateConstraintDetail();
   if (RP.updateGeometryDetail) RP.updateGeometryDetail();
@@ -439,6 +459,48 @@ RP.refreshSketchUI = function() {
 // truer statement (the number is now driven rather than measured).
 // ======================================================================
 RP.selectedConstraintId = null;
+
+// When badges and values show on the canvas - a busy mat in competition
+// can't have them all up at once. Each is 'always', 'hover' (the geometry
+// under the cursor, and anything selected) or 'select' (only what is
+// selected). tabs: the pick tabs (js/ui/pick-tabs.js), 'on' / 'off'. Set in
+// Config > Display; saved with the project (the app keeps nothing in the
+// browser).
+RP.display = { badges: 'hover', values: 'hover', tabs: 'on' };
+RP.canvasHoverId = null;   // the geometry under the cursor on the canvas
+
+RP.setDisplay = function(key, mode) {
+  var ok = key === 'tabs' ? ['on', 'off'] : ['always', 'hover', 'select'];
+  if (ok.indexOf(mode) < 0) return;
+  RP.display[key] = mode;
+  RP.syncDisplayControls();
+  if (RP.render) RP.render();
+};
+
+RP.syncDisplayControls = function() {
+  ['badges', 'values', 'tabs'].forEach(function(k) {
+    var el = typeof document !== 'undefined' && document.getElementById('display-' + k);
+    if (el) el.value = RP.display[k];
+  });
+};
+
+// What a mode lets through: a test on a set of entity ids. The focus is the
+// selection (plus the hovered geometry for 'hover') and the points of the
+// lines and curves in it, so a selected line also shows its ends' badges.
+RP.annotationFilter = function(mode) {
+  if (mode === 'always') return function() { return true; };
+  var sk = RP.sketch, focus = {};
+  function add(id) {
+    var e = id != null && sk.entities[id];
+    if (!e) return;
+    focus[id] = true;
+    ['p1', 'p2', 'vertex', 'vertex2'].forEach(function(k) { if (e[k] != null) focus[e[k]] = true; });
+  }
+  (RP.sketchSelection || []).forEach(add);
+  add(RP.selectedLineId);
+  if (mode === 'hover') { add(RP.canvasHoverId); add(RP.hoverGeoId); }
+  return function(ids) { return ids.some(function(id) { return focus[id]; }); };
+};
 
 RP.buildAnnotations = function() {
   var sk = RP.sketch;
@@ -472,72 +534,69 @@ RP.buildAnnotations = function() {
       a.driverId = c.id;
       continue;
     }
-    ensure(c.refs[0]).badges.push({ id: c.id, type: c.type, value: c.value });
+    ensure(c.refs[0]).badges.push({ id: c.id, type: c.type, value: c.value, refs: c.refs });
   }
+
+  // The display settings: worked out after the above, so a hidden value
+  // doesn't turn its dimension into a badge. A constraint picked in the
+  // list always shows.
+  var valueOk = RP.annotationFilter(RP.display.values);
+  var badgeOk = RP.annotationFilter(RP.display.badges);
+  Object.keys(ann).forEach(function(id) {
+    var a = ann[id];
+    if (a.label && !valueOk([Number(id)]) && (a.driverId == null || a.driverId !== RP.selectedConstraintId)) {
+      a.label = null;
+      a.driverId = null;
+    }
+    a.badges = a.badges.filter(function(b) { return b.id === RP.selectedConstraintId || badgeOk(b.refs); });
+  });
   return ann;
 };
 
-// Canvas icons. Horizontal/vertical are drawn as short bars, matching the
-// way CAD sketchers show them, rather than the letters H and V.
+// Canvas constraint badges: the constraint list's own icons.
 RP.drawConstraintIcon = function(ctx, type, x, y, size, color) {
-  var h = size / 2;
+  // The same picture as the constraint list (RP.CONSTRAINT_ICON_SVG), drawn
+  // from it, on a dark disc so it reads on a busy mat
+  var r = size * 0.95;
   ctx.save();
-  ctx.strokeStyle = color;
-  ctx.fillStyle = color;
-  ctx.lineWidth = size * 0.22;
-  ctx.lineCap = 'round';
   ctx.beginPath();
-  switch (type) {
-    case 'horizontal':
-      ctx.moveTo(x - h, y); ctx.lineTo(x + h, y); ctx.stroke();
-      break;
-    case 'vertical':
-      ctx.moveTo(x, y - h); ctx.lineTo(x, y + h); ctx.stroke();
-      break;
-    case 'coincident':
-      ctx.arc(x, y, h * 0.55, 0, Math.PI * 2); ctx.fill();
-      break;
-    case 'fix':
-      ctx.strokeRect(x - h * 0.6, y - h * 0.6, h * 1.2, h * 1.2);
-      break;
-    case 'point_on_line':
-      ctx.moveTo(x - h, y + h * 0.5); ctx.lineTo(x + h, y + h * 0.5); ctx.stroke();
-      ctx.beginPath(); ctx.arc(x, y - h * 0.3, h * 0.4, 0, Math.PI * 2); ctx.fill();
-      break;
-    case 'point_line_distance':
-      ctx.moveTo(x - h, y + h); ctx.lineTo(x + h, y + h);
-      ctx.moveTo(x, y + h); ctx.lineTo(x, y - h * 0.2); ctx.stroke();
-      ctx.beginPath(); ctx.arc(x, y - h * 0.6, h * 0.35, 0, Math.PI * 2); ctx.fill();
-      break;
-    case 'angle':
-      ctx.moveTo(x - h, y + h); ctx.lineTo(x + h, y + h);
-      ctx.moveTo(x - h, y + h); ctx.lineTo(x + h * 0.6, y - h); ctx.stroke();
-      break;
-    case 'equal':
-    case 'smooth_equal':
-      ctx.moveTo(x - h, y - h * 0.4); ctx.lineTo(x + h, y - h * 0.4);
-      ctx.moveTo(x - h, y + h * 0.4); ctx.lineTo(x + h, y + h * 0.4);
-      ctx.stroke();
-      break;
-    case 'smooth_tangent':
-    case 'smooth_tangent_at':
-      // A circle resting on a line, which is what tangency looks like.
-      ctx.moveTo(x - h, y + h * 0.75); ctx.lineTo(x + h, y + h * 0.75); ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(x, y - h * 0.05, h * 0.72, 0, Math.PI * 2); ctx.stroke();
-      break;
-    default:
-      ctx.restore();
-      ctx.save();
-      ctx.fillStyle = color;
-      ctx.font = 'bold ' + size + 'px -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('?', x, y);
-      break;
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(20,20,26,0.85)';
+  ctx.fill();
+  var img = constraintIconImage(type, color);
+  if (img && img.complete && img.naturalWidth) {
+    var w = size * 1.35;
+    ctx.drawImage(img, x - w / 2, y - w / 2, w, w);
+  } else if (!img) {
+    ctx.fillStyle = color;
+    ctx.font = 'bold ' + size + 'px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('?', x, y);
   }
   ctx.restore();
 };
+
+// The list's SVG icon as an image in one colour, made once per type and
+// colour. Images load asynchronously: the canvas redraws when one is ready.
+var constraintIconCache = {};
+function constraintIconImage(type, color) {
+  var svg = RP.CONSTRAINT_ICON_SVG && RP.CONSTRAINT_ICON_SVG[type];
+  if (!svg || typeof Image === 'undefined') return null;
+  var key = type + '|' + color;
+  var img = constraintIconCache[key];
+  if (img) return img;
+  // The list styles these with CSS (.cicon); here the same is written in
+  // as attributes, and currentColor becomes the colour
+  var src = svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" ' +
+                        'fill="none" stroke="' + color + '" stroke-width="2" stroke-linecap="round" ' +
+                        'stroke-linejoin="round" color="' + color + '" ');
+  img = new Image();
+  img.onload = function() { if (RP.render) RP.render(); };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
+  constraintIconCache[key] = img;
+  return img;
+}
 
 RP.badgeHitTest = function(ix, iy) {
   var hits = RP._badgeHits || [];
@@ -563,8 +622,8 @@ RP.drawSketchOverlay = function(ctx) {
   var fs = 12 / s;
   var i;
 
-  // Point handles, so there is something to click in constrain mode.
-  if (RP.activeTool === 'constrain') {
+  // Point handles, so there is something to grab
+  {
     var pts = RP.sketchPoints();
     for (i = 0; i < pts.length; i++) {
       var p = pts[i];
@@ -654,16 +713,14 @@ RP.drawSketchOverlay = function(ctx) {
         var bx = ax + nx * off + tx * along;
         var by = ay + ny * off + ty * along;
         var isSelB = RP.selectedConstraintId === badge.id;
+        RP.drawConstraintIcon(ctx, badge.type, bx, by, size, isSelB ? '#ffee44' : '#ffd166');
         if (isSelB) {
           ctx.beginPath();
-          ctx.arc(bx, by, 9 / s, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(255,238,68,0.20)';
-          ctx.fill();
+          ctx.arc(bx, by, 10 / s, 0, Math.PI * 2);
           ctx.strokeStyle = '#ffee44';
           ctx.lineWidth = 1.5 / s;
           ctx.stroke();
         }
-        RP.drawConstraintIcon(ctx, badge.type, bx, by, size, isSelB ? '#ffee44' : '#ffd166');
         RP._badgeHits.push({ id: badge.id, x: bx, y: by });
       }
     }
@@ -671,8 +728,9 @@ RP.drawSketchOverlay = function(ctx) {
   ctx.restore();
 };
 
-// ---- side panel ------------------------------------------------------
-// Same icon vocabulary as the canvas: short bars for horizontal/vertical
+// ---- icons ------------------------------------------------------------
+// One set for the constraint list, the buttons AND the canvas badges
+// (RP.drawConstraintIcon draws these): short bars for horizontal/vertical
 // rather than the letters H and V.
 RP.CONSTRAINT_ICON_SVG = {
   horizontal:    '<svg viewBox="0 0 16 16"><line x1="2" y1="8" x2="14" y2="8"/></svg>',
@@ -919,7 +977,7 @@ RP.updateConstraintDetail = function() {
 RP.updateConstraintPanel = function() {
   var section = document.getElementById('constraint-section');
   if (section) {
-    var visible = (RP.editMode !== 'route') && RP.activeTool === 'constrain';
+    var visible = RP.editMode !== 'route';   // the default mode, always there in Sketch
     section.style.display = visible ? '' : 'none';
     if (visible) {
       var info = RP.sketchStatusInfo();
@@ -1140,6 +1198,11 @@ RP.wireConstraintPanel = function() {
       });
     })(btns[i]);
   }
+  ['badges', 'values', 'tabs'].forEach(function(k) {
+    var sel = document.getElementById('display-' + k);
+    if (sel) sel.addEventListener('change', function() { RP.setDisplay(k, sel.value); });
+  });
+  RP.syncDisplayControls();
   var auto = document.getElementById('btn-auto-constrain');
   if (auto) {
     auto.addEventListener('click', function() {
@@ -1149,4 +1212,59 @@ RP.wireConstraintPanel = function() {
     });
   }
   RP.updateConstraintPanel();
+};
+
+// ======================================================================
+// DRAWING TOOLS ARE ONE-SHOT (like FreeCAD's sketcher)
+// ======================================================================
+// A drawing tool ends after one item: back to the default mode with what it
+// made selected, ready to constrain.
+RP.finishDrawing = function(ids) {
+  RP.setTool('constrain');
+  RP.sketchSelection = (ids || []).filter(function(id) { return RP.sketch && RP.sketch.entities[id]; });
+  RP.refreshSketchUI();
+};
+
+// Esc / right-click with a tool and nothing drawn: back to the default mode
+RP.cancelDrawing = function() {
+  RP.lineDrawing = false;
+  RP.lineDrawStart = null;
+  RP.hoverSnapPoint = null;
+  var w = RP.dom && RP.dom.wrap;
+  if (w && w.classList) w.classList.remove('drawing-route');
+  RP.setTool('constrain');
+};
+
+// Points a drag of pointId must not snap onto: its own coincidence
+// cluster and every point of geometry built on it.
+RP.dragOwnPoints = function(pointId) {
+  var sk = RP.sketch, own = {};
+  var find = RP.Sketch.coincidenceClusters(sk), key = find(pointId);
+  RP.Sketch.entityIds(sk).forEach(function(id) {
+    var e = sk.entities[id];
+    if (!e) return;
+    if (e.type === 'point') { if (find(id) === key) own[id] = true; return; }
+    var pts = RP.Sketch.pointsOf(sk, id);
+    var mine = pts.some(function(q) { return find(q) === key; });
+    if (mine) pts.forEach(function(q) { own[q] = true; });
+  });
+  return own;
+};
+
+// Delete: the selected lines, curves and standalone points (a line's own
+// end goes with its line). -> true if anything was deleted.
+RP.deleteSelectedGeometry = function() {
+  var sk = RP.sketch;
+  if (!sk || !RP.sketchSelection.length) return false;
+  var ids = RP.sketchSelection.filter(function(id) {
+    var e = sk.entities[id];
+    if (!e) return false;
+    if (e.type !== 'point') return true;
+    return !!(RP.constructionMeta[id] && RP.constructionMeta[id].role === RP.POINT_ROLE);
+  });
+  if (!ids.length) return false;
+  ids.forEach(function(id) { if (sk.entities[id]) RP.removeConstructionLine(id); });
+  RP.clearSketchSelection();
+  RP.refreshSketchUI();
+  return true;
 };

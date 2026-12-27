@@ -40,28 +40,53 @@ RP.render = function() {
   ctx.lineCap = 'round';
   ctx.textBaseline = 'bottom';
 
+  // Sketch geometry: a solid line with a thin black outline, so it reads on
+  // a colourful mat whatever colour is underneath. Route mode keeps its
+  // dimmed dashed guides.
+  // tab: the geometry's pick tab, drawn in the same two passes so the
+  // outline runs round line and tab as one shape
+  function strokeOutlined(color, width, trace, tab) {
+    var o = 1 / RP.scale;
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+    ctx.lineWidth = width + 2 * o;
+    trace(); ctx.stroke();
+    if (tab) RP.strokeTab(ctx, tab, o);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    trace(); ctx.stroke();
+    if (tab) RP.strokeTab(ctx, tab, 0);
+  }
+
   // --- Draw construction lines ---
   // Route mode dims geometry to a guide, and skips lines a route already
   // draws, so the same line is not rendered twice with two meanings.
   var inRouteMode = RP.editMode === 'route';
   var routeRefs = (inRouteMode && RP.routeReferencedEntities) ? RP.routeReferencedEntities() : {};
-  for (var li = 0; li < RP.lines.length; li++) {
-    var l = RP.lines[li];
-    if (l.visible === false) continue;
-    if (inRouteMode && routeRefs[l.id]) continue;
+  // Each line and curve is drawn by one function, its tab in the same
+  // outline (js/ui/pick-tabs.js); what's selected or hovered is drawn last,
+  // so it's on top of whatever it overlaps.
+  var tabFor = {};
+  RP._geoTabs = RP.layoutGeoTabs ? RP.layoutGeoTabs() : [];
+  RP._geoTabs.forEach(function(t) { tabFor[t.id] = t; });
+  function geoRank(id) {
+    if (RP.hoverGeoId === id || RP.canvasHoverId === id) return 2;
+    return (RP.selectedLineId === id || (RP.isSketchSelected && RP.isSketchSelected(id))) ? 1 : 0;
+  }
+  function drawLineView(l) {
     var isSel = RP.selectedLineId === l.id ||
                 (RP.isSketchSelected ? RP.isSketchSelected(l.id) : false);
     // Unselected construction geometry is tinted by solver status:
-    // green under-constrained, blue fully constrained, orange redundant,
+    // white under-constrained, blue fully constrained, orange redundant,
     // red conflicting.
     // Route mode dims geometry to a guide — but a line picked in the
     // geometry list still has to stand out, or the list cannot be used to
     // find anything.
-    var isHover = RP.hoverGeoId === l.id;
+    var isHover = RP.hoverGeoId === l.id || RP.canvasHoverId === l.id;
     var color = isSel ? '#ffee44'
                       : (isHover ? RP.HOVER_GEO_COLOR
                       : (inRouteMode ? 'rgba(90,150,90,0.45)'
-                                     : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#44ff44')));
+                                     : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#ffffff')));
     // Field walls are fixed reference geometry, not something you drew.
     var isField = l.role === 'field';
     if (isField && !isSel && !isHover) color = inRouteMode ? 'rgba(200,200,210,0.30)' : 'rgba(190,190,205,0.75)';
@@ -74,32 +99,30 @@ RP.render = function() {
     // Hover is drawn thicker than selection for the same reason the route
     // halo is: the cursor is over the list, not the geometry.
     var width = (isHover ? 4.5 : (isSel ? 3 : 2)) / RP.scale;
-    ctx.strokeStyle = color;
     ctx.fillStyle = color;
-    ctx.lineWidth = width;
-    ctx.setLineDash([6 / RP.scale, 4 / RP.scale]);
-    ctx.beginPath();
-    ctx.moveTo(l.x1, l.y1);
-    ctx.lineTo(l.x2, l.y2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    var traceLine = function() { ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); };
+    if (inRouteMode) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.setLineDash([6 / RP.scale, 4 / RP.scale]);
+      traceLine(); ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      strokeOutlined(color, width, traceLine, tabFor[l.id]);
+    }
     // Labels are NOT drawn here. Length text and constraint badges are
     // laid out together by RP.drawSketchOverlay so they cannot overlap.
   }
 
-  // --- Draw construction curves (arcs and smooth corners) ---
-  var smList = RP.smooths || [];
-  for (var smi = 0; smi < smList.length; smi++) {
-    var smc = smList[smi];
-    if (smc.visible === false) continue;
-    if (inRouteMode && routeRefs[smc.id]) continue;
+  // --- Construction curves (arcs and smooth corners) ---
+  function drawCurveView(smc) {
     var smSel = RP.selectedLineId === smc.id ||
                 (RP.isSketchSelected ? RP.isSketchSelected(smc.id) : false);
-    var smHover = RP.hoverGeoId === smc.id;
+    var smHover = RP.hoverGeoId === smc.id || RP.canvasHoverId === smc.id;
     var smColor = smSel ? '#ffee44'
                         : (smHover ? RP.HOVER_GEO_COLOR
                         : (inRouteMode ? 'rgba(90,150,90,0.45)'
-                                       : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#44ff44')));
+                                       : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#ffffff')));
     if (smc.role === RP.OBSTACLE_ROLE && !smSel && !smHover) {
       smColor = inRouteMode ? 'rgba(255,90,90,0.55)' : '#ff5a5a';
     }
@@ -117,16 +140,36 @@ RP.render = function() {
       ctx.setLineDash([]);
     }
     var spts = RP.Sketch.smoothPoints(RP.sketch, RP.sketch.entities[smc.id], 48);
-    if (spts.length < 2) continue;
-    ctx.strokeStyle = smColor;
-    ctx.lineWidth = (smHover ? 4.5 : (smSel ? 3 : 2)) / RP.scale;
-    ctx.setLineDash([6 / RP.scale, 4 / RP.scale]);
-    ctx.beginPath();
-    ctx.moveTo(spts[0].x, spts[0].y);
-    for (var spi = 1; spi < spts.length; spi++) ctx.lineTo(spts[spi].x, spts[spi].y);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    if (spts.length < 2) return;
+    var smWidth = (smHover ? 4.5 : (smSel ? 3 : 2)) / RP.scale;
+    var traceCurve = function() {
+      ctx.beginPath();
+      ctx.moveTo(spts[0].x, spts[0].y);
+      for (var spi = 1; spi < spts.length; spi++) ctx.lineTo(spts[spi].x, spts[spi].y);
+    };
+    if (inRouteMode) {
+      ctx.strokeStyle = smColor;
+      ctx.lineWidth = smWidth;
+      ctx.setLineDash([6 / RP.scale, 4 / RP.scale]);
+      traceCurve(); ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      strokeOutlined(smColor, smWidth, traceCurve, tabFor[smc.id]);
+    }
   }
+  var smList = RP.smooths || [];
+  var geoQueue = [];
+  RP.lines.forEach(function(l) {
+    if (l.visible === false || (inRouteMode && routeRefs[l.id])) return;
+    geoQueue.push({ rank: geoRank(l.id), draw: function() { drawLineView(l); } });
+  });
+  smList.forEach(function(smc) {
+    if (smc.visible === false || (inRouteMode && routeRefs[smc.id])) return;
+    geoQueue.push({ rank: geoRank(smc.id), draw: function() { drawCurveView(smc); } });
+  });
+  [0, 1, 2].forEach(function(rank) {
+    geoQueue.forEach(function(g) { if (g.rank === rank) g.draw(); });
+  });
 
   // --- Draw standalone points ---
   // Drawn as a small ring with a centre dot so they read as a marked
@@ -136,11 +179,11 @@ RP.render = function() {
     if (sp.visible === false) continue;
     var spSel = RP.selectedLineId === sp.id ||
                 (RP.isSketchSelected ? RP.isSketchSelected(sp.id) : false);
-    var spHover = RP.hoverGeoId === sp.id;
+    var spHover = RP.hoverGeoId === sp.id || RP.canvasHoverId === sp.id;
     var spColor = spSel ? '#ffee44'
                         : (spHover ? RP.HOVER_GEO_COLOR
                         : (inRouteMode ? 'rgba(150,190,150,0.5)'
-                                       : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#44ff44')));
+                                       : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#ffffff')));
     var spR = (spSel || spHover ? 6 : 4.5) / RP.scale;
     ctx.strokeStyle = spColor;
     ctx.lineWidth = (spSel || spHover ? 2.5 : 1.8) / RP.scale;
@@ -298,6 +341,16 @@ RP.render = function() {
       else if (isBack) ctx.setLineDash([8 / RP.scale, 5 / RP.scale]);
       _segPath();
       ctx.setLineDash([]);
+
+      // The route covers its line here, so the line's tab takes the route's
+      // colour too - painted over the tab the same way it is over the line,
+      // so a see-through route colour blends alike (a selected or hovered
+      // line's tab keeps the highlight)
+      var segTab = !inRouteMode && tabFor[seg.entityId];
+      if (segTab && !geoRank(seg.entityId)) {
+        ctx.strokeStyle = segColor;
+        RP.strokeTab(ctx, segTab, 0);
+      }
 
       // Travel-direction chevron. Direction along the geometry is derived
       // from the chain, so this is the only place it is visible — you read
@@ -646,6 +699,9 @@ RP.render = function() {
     ctx.stroke();
   }
 
+  // --- Polyline: the next segment ---
+  if (RP.drawPolylinePreview) RP.drawPolylinePreview(ctx);
+
   // --- Line drawing preview ---
   if (RP.lineDrawing && RP.lineDrawStart) {
     var previewEnd = RP.hoverSnapPoint || RP.lastMouseImg || RP.lineDrawStart;
@@ -725,6 +781,7 @@ RP.render = function() {
 
   // Constraint badges and point handles, drawn last so they sit on top.
   if (RP.drawSketchOverlay) RP.drawSketchOverlay(ctx);
+  if (RP.drawGeoTabs) RP.drawGeoTabs(ctx);   // the hovered tab's name
 
   ctx.restore();
 

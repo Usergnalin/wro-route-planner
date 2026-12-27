@@ -534,3 +534,5 @@ input.invalid,select.invalid{border-color:var(--bad)!important;background:var(--
 #value-dialog .vd-msg{color:var(--bad);font-size:12px;min-height:0}
 #value-dialog .vd-msg:empty{display:none}
 #value-dialog .vd-actions{display:flex;justify-content:flex-end;gap:8px}
+[data-tab-pane="display"] .field-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0;max-width:420px}
+[data-tab-pane="display"] select{width:130px}
