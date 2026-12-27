@@ -11,7 +11,8 @@ and getting at another one meant hiding things.
   line: same colour, one outline round both, so a selected line's tab is
   yellow and joined to it. Where tabs would overlap - parallel lines close
   together, lines on top of each other - they slide apart along their own
-  geometry so each stays visible.
+  geometry so each stays visible. A line a route runs along shows the
+  route's colour, and so does its tab.
 - Sized on the mat (4.5 x 13 mm), so they shrink as you zoom out; capped at
   13 px deep zoomed in, and gone when zoomed out to under 3 px deep.
 - Selected and hovered geometry is drawn on top of what it overlaps

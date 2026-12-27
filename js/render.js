@@ -342,6 +342,16 @@ RP.render = function() {
       _segPath();
       ctx.setLineDash([]);
 
+      // The route covers its line here, so the line's tab takes the route's
+      // colour too - painted over the tab the same way it is over the line,
+      // so a see-through route colour blends alike (a selected or hovered
+      // line's tab keeps the highlight)
+      var segTab = !inRouteMode && tabFor[seg.entityId];
+      if (segTab && !geoRank(seg.entityId)) {
+        ctx.strokeStyle = segColor;
+        RP.strokeTab(ctx, segTab, 0);
+      }
+
       // Travel-direction chevron. Direction along the geometry is derived
       // from the chain, so this is the only place it is visible — you read
       // it off the canvas instead of a checkbox. Colour/dash already
