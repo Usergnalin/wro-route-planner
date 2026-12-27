@@ -12,8 +12,8 @@ and getting at another one meant hiding things.
   yellow and joined to it. Where tabs would overlap - parallel lines close
   together, lines on top of each other - they slide apart along their own
   geometry so each stays visible.
-- Sized on the mat (9 x 26 mm), so they shrink as you zoom out; capped at
-  26 px deep zoomed in, and gone when zoomed out to under ~1.5 px.
+- Sized on the mat (4.5 x 13 mm), so they shrink as you zoom out; capped at
+  13 px deep zoomed in, and gone when zoomed out to under 3 px deep.
 - Selected and hovered geometry is drawn on top of what it overlaps
   (hovered over selected).
 - Hovering a tab highlights its geometry and shows its list name (L12,

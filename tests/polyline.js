@@ -212,7 +212,7 @@ check('tabs: one on every line, in the middle; overlapping ones slide apart', ()
   const big = RP.tabSize().d * RP.scale;          // on screen
   RP.scale = 0.2;
   assert(RP.tabSize().d * RP.scale < big, 'smaller on screen zoomed out');
-  assertClose(RP.tabSize().d, 26 * 2, 1e-9, 'on the mat: 26 mm at 2 px/mm');
+  assertClose(RP.tabSize().d, 13 * 2, 1e-9, 'on the mat: 13 mm at 2 px/mm');
   RP.scale = 1;
   RP.setDisplay('tabs', 'off');
   assert(RP.layoutGeoTabs().length === 0, 'hidden');

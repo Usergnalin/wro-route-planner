@@ -19,10 +19,10 @@ var RP = window.RP || {};
 
 RP._geoTabs = [];
 
-var TAB_W_MM = 9;          // across: along the geometry
-var TAB_D_MM = 26;         // out from the geometry
-var TAB_D_MAX_PX = 26;     // zoomed in, no deeper than this on screen
-var TAB_MIN_PX = 1.5;      // zoomed out this far, no tabs at all
+var TAB_W_MM = 4.5;        // across: along the geometry
+var TAB_D_MM = 13;         // out from the geometry
+var TAB_D_MAX_PX = 13;     // zoomed in, no deeper than this on screen
+var TAB_MIN_PX = 3;        // zoomed out to under this deep, no tabs at all
 
 // The geometry list's name, short: Line 12 -> L12
 RP.geoShortName = function(id) {
@@ -112,7 +112,7 @@ RP.layoutGeoTabs = function() {
   var out = [];
   if (!RP.sketch || RP.editMode === 'route' || !RP.display || RP.display.tabs === 'off') return out;
   var sz = RP.tabSize(), w = sz.w, d = sz.d, s = RP.scale || 1;
-  if (w * s < TAB_MIN_PX) return out;
+  if (d * s < TAB_MIN_PX) return out;
   var step = w * 1.8, margin = w * 0.5;
   var items = [];
   RP.lines.forEach(function(l) { if (l.visible !== false) items.push({ kind: 'line', v: l }); });
