@@ -749,8 +749,9 @@ RP.render = function() {
   if (RP.drawSimOverlay) RP.drawSimOverlay(ctx);
 
   // Constraint badges and point handles, drawn last so they sit on top.
+  // Tabs under the point handles and annotations
+  if (RP.drawGeoTabs) RP.drawGeoTabs(ctx);
   if (RP.drawSketchOverlay) RP.drawSketchOverlay(ctx);
-  if (RP.drawPickTabs && RP.activeTool === 'constrain') RP.drawPickTabs(ctx);
 
   ctx.restore();
 

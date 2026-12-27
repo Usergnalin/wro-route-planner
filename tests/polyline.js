@@ -187,29 +187,33 @@ check('display settings: badges and values on hover / on select', () => {
   assert(RP.display.values === 'hover', 'bad values ignored');
 });
 
-check('pick tabs: one per overlapping line, none clashing, none for a lone line', () => {
+check('tabs: one on every line, in the middle; overlapping ones slide apart', () => {
   const RP = fresh();
-  const a = RP.addConstructionLine(0, 100, 400, 100).line;
-  const b = RP.addConstructionLine(0, 100, 400, 100).line;     // right on top of a
-  const c = RP.addConstructionLine(200, 0, 200, 300).line;     // crossing both
-  RP.addConstructionLine(0, 250, 120, 250);
+  RP.editMode = 'sketch';
+  const lone = RP.addConstructionLine(0, 400, 300, 400).line;
+  const a = RP.addConstructionLine(100, 0, 100, 300).line;
+  const b = RP.addConstructionLine(104, 0, 104, 300).line;     // 4 px beside a
+  const c = RP.addConstructionLine(100, 0, 100, 300).line;     // right on top of a
   RP.rebuildLines();
-  assert(!RP.openPickTabs(50, 250), 'one line: no tabs');
-  const pt = RP.openPickTabs(201, 101);
-  assert(pt && pt.tabs.length === 3, 'three tabs, got ' + (pt && pt.tabs.length));
-  const ids = pt.tabs.map(t => t.id).sort();
-  assert(JSON.stringify(ids) === JSON.stringify([a.id, b.id, c.id].sort()), 'one for each');
-  for (let i = 0; i < pt.tabs.length; i++)
-    for (let j = i + 1; j < pt.tabs.length; j++) {
-      const p = pt.tabs[i], q = pt.tabs[j];
-      assert(Math.abs(p.x - q.x) >= (p.w + q.w) / 2 || Math.abs(p.y - q.y) >= (p.h + q.h) / 2, 'tabs ' + p.label + ' and ' + q.label + ' overlap');
-    }
-  const tc = pt.tabs.find(t => t.id === c.id);
-  assertClose(tc.x, 200, 1e-6, 'the vertical line\'s tab sits on it');
-  assert(RP.pickTabAt(tc.x, tc.y).id === c.id, 'hit test');
-  assert(/^L\d+$/.test(tc.label), 'named like the list: ' + tc.label);
-  RP.closePickTabs();
-  assert(!RP.pickTabs, 'closed');
+  const tabs = RP.layoutGeoTabs();
+  assert(tabs.length === 4, 'one each, got ' + tabs.length);
+  const t = id => tabs.find(x => x.id === id);
+  assertClose(t(lone.id).x, 150, 1e-6, 'a lone line: its tab in the middle');
+  assertClose(t(a.id).y, 150, 1e-6, 'the first of the pile keeps the middle');
+  for (let i = 0; i < tabs.length; i++)
+    for (let j = i + 1; j < tabs.length; j++)
+      assert(Math.hypot(tabs[i].x - tabs[j].x, tabs[i].y - tabs[j].y) > 8, 'tabs ' + i + ' and ' + j + ' on top of each other');
+  assertClose(t(b.id).x, 104, 1e-6, 'a moved tab stays on its own line');
+  RP._geoTabs = tabs;
+  const tb = t(b.id);
+  const hit = RP.pickTabAt(tb.x + tb.nx * 3, tb.y + tb.ny * 3);
+  assert(hit && hit.id === b.id, 'hit test');
+  assert(RP.geoShortName(b.id) === 'L3', RP.geoShortName(b.id));
+  RP.setDisplay('tabs', 'off');
+  assert(RP.layoutGeoTabs().length === 0, 'hidden');
+  RP.setDisplay('tabs', 'on');
+  RP.editMode = 'route';
+  assert(RP.layoutGeoTabs().length === 0, 'not in route mode');
 });
 
 if (!report()) process.exitCode = 1;

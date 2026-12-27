@@ -652,7 +652,6 @@ RP.resetView = function() {
 // (single source of truth - events.js used to have its own copy)
 // ======================================================================
 RP.setTool = function(tool) {
-  if (RP.closePickTabs) RP.closePickTabs();
   if (RP.ROUTE_EDIT_LOCKED && RP.LOCKED_TOOLS[tool]) {
     var lockHint = document.getElementById('sidebar-tool-hint');
     if (lockHint) lockHint.textContent = 'Route editing lives in Route mode now';

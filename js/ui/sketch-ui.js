@@ -463,19 +463,22 @@ RP.selectedConstraintId = null;
 // When badges and values show on the canvas - a busy mat in competition
 // can't have them all up at once. Each is 'always', 'hover' (the geometry
 // under the cursor, and anything selected) or 'select' (only what is
-// selected). Saved with the project (the app keeps nothing in the browser).
-RP.display = { badges: 'always', values: 'always' };
+// selected). tabs: the pick tabs (js/ui/pick-tabs.js), 'on' / 'off'. Set in
+// Config > Display; saved with the project (the app keeps nothing in the
+// browser).
+RP.display = { badges: 'always', values: 'always', tabs: 'on' };
 RP.canvasHoverId = null;   // the geometry under the cursor on the canvas
 
 RP.setDisplay = function(key, mode) {
-  if (mode !== 'always' && mode !== 'hover' && mode !== 'select') return;
+  var ok = key === 'tabs' ? ['on', 'off'] : ['always', 'hover', 'select'];
+  if (ok.indexOf(mode) < 0) return;
   RP.display[key] = mode;
   RP.syncDisplayControls();
   if (RP.render) RP.render();
 };
 
 RP.syncDisplayControls = function() {
-  ['badges', 'values'].forEach(function(k) {
+  ['badges', 'values', 'tabs'].forEach(function(k) {
     var el = typeof document !== 'undefined' && document.getElementById('display-' + k);
     if (el) el.value = RP.display[k];
   });
@@ -1195,7 +1198,7 @@ RP.wireConstraintPanel = function() {
       });
     })(btns[i]);
   }
-  ['badges', 'values'].forEach(function(k) {
+  ['badges', 'values', 'tabs'].forEach(function(k) {
     var sel = document.getElementById('display-' + k);
     if (sel) sel.addEventListener('change', function() { RP.setDisplay(k, sel.value); });
   });

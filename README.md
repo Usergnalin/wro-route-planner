@@ -261,10 +261,11 @@ All modules extend the shared `window.RP` namespace. `core.js` initializes the n
       after point, M switches straight / curve (tangent where they meet),
       right-click / Esc / Enter / double-click ends it, the first point
       closes it
-- [x] Less clutter: **Badges** and **Values** each show Always, On hover
-      or On select (saved with the project); resting the cursor where
-      lines / curves overlap opens a tab per geometry (L12, C4 - the list's
-      names) to click the one you mean
+- [x] Less clutter: in Config > Display, **Badges** and **Values** each
+      show Always, On hover or On select (saved with the project); every
+      line and curve has a small tab at its middle / apex, and tabs that
+      would overlap slide apart, so overlapping geometry can still be
+      hovered and clicked
 - [x] FreeCAD-style merged constraints — one **Coincident** button (`C`)
       joins two points, pins a point to a line, or pins a point to a curve;
       one **Dimension** button (`D`) sets a line's length, the gap between

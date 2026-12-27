@@ -44,7 +44,7 @@
       <button id="btn-fit" class="icon-btn" title="Fit to view (F)" aria-label="Fit to view"><i data-icon="fit"></i></button>
     </div>
     <button id="btn-instr-toggle" class="pill-btn active" title="Show or hide the generated code panel"><i data-icon="code"></i><span>Code</span></button>
-    <button id="btn-robot-config" class="pill-btn primary" title="Robot config and code templates"><i data-icon="settings"></i><span>Robot &amp; Code</span></button>
+    <button id="btn-robot-config" class="pill-btn primary" title="Config: robot, code and parameters, display"><i data-icon="settings"></i><span>Config</span></button>
   </div>
 </header>
 
@@ -96,8 +96,6 @@
         <button class="constraint-btn" data-constraint="equal"         title="Equal (E) — select 2 lines, or 2 curves"></button>
       </div>
       <button id="btn-auto-constrain" class="switch-row active" aria-pressed="true" title="Turn what you snap to while drawing into constraints (coincident, tangent, horizontal/vertical)"><i data-icon="constrain"></i><span>Auto-constrain</span><span class="switch" aria-hidden="true"></span></button>
-      <div class="display-row" title="When constraint badges show on the canvas. On hover: the geometry under the cursor, and anything selected. On select: only what is selected"><span>Badges</span><select id="display-badges"><option value="always">Always</option><option value="hover">On hover</option><option value="select">On select</option></select></div>
-      <div class="display-row" title="When length / radius values show on the canvas. On hover: the geometry under the cursor, and anything selected. On select: only what is selected"><span>Values</span><select id="display-values"><option value="always">Always</option><option value="hover">On hover</option><option value="select">On select</option></select></div>
     </section>
 
     <!-- Route elements (route mode) -->
@@ -217,10 +215,11 @@
 <div id="robot-backdrop"></div>
 <div id="robot-overlay" role="dialog" aria-labelledby="robot-overlay-title" data-tabs>
   <div class="modal-head">
-    <h3 id="robot-overlay-title">Robot &amp; code</h3>
+    <h3 id="robot-overlay-title">Config</h3>
     <div class="modal-tabs" role="tablist">
       <button class="modal-tab active" data-tab-target="robot" role="tab" aria-selected="true"><i data-icon="robot"></i><span>Robot</span></button>
       <button class="modal-tab" data-tab-target="code" role="tab" aria-selected="false"><i data-icon="code"></i><span>Code &amp; parameters</span></button>
+      <button class="modal-tab" data-tab-target="display" role="tab" aria-selected="false"><i data-icon="eye"></i><span>Display</span></button>
     </div>
     <button id="btn-robot-close" class="icon-btn" title="Close (Esc)" aria-label="Close"><i data-icon="close"></i></button>
   </div>
@@ -242,6 +241,17 @@
     <div id="robot-derived" class="hint" style="display:none"></div>
     <label class="field-row">Drift (mm per mm driven) <input type="number" id="robot-drift" value="0" min="0" max="1" step="0.005"></label>
     <div class="hint">Positional uncertainty gained per mm driven, reset per-axis by wall aligns and line traces. 0 turns the model off. Measure it on your own robot — a guessed number would inflate every warning.</div>
+  </div>
+
+  <!-- Canvas display, saved with the project -->
+  <div data-tab-pane="display" class="hidden">
+    <h4 class="modal-section">Sketch annotations</h4>
+    <label class="field-row">Constraint badges <select id="display-badges"><option value="always">Always</option><option value="hover">On hover</option><option value="select">On select</option></select></label>
+    <label class="field-row">Values (lengths, radii) <select id="display-values"><option value="always">Always</option><option value="hover">On hover</option><option value="select">On select</option></select></label>
+    <div class="hint">On hover: the geometry under the cursor, and anything selected. On select: only what is selected. A constraint picked in the list always shows.</div>
+    <h4 class="modal-section">Geometry tabs</h4>
+    <label class="field-row">Tabs on lines and curves <select id="display-tabs"><option value="on">Shown</option><option value="off">Hidden</option></select></label>
+    <div class="hint">A small tab in the middle of every line and curve; where geometry overlaps they slide apart so each can be hovered and clicked.</div>
   </div>
 
   <!-- Built by js/ui/params-ui.js: General, then one page per movement. -->

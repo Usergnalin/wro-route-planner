@@ -1,22 +1,26 @@
 # Changes — 2026-12-16
 
-## Pick tabs: choosing between overlapping geometry
+## Geometry tabs: choosing between overlapping geometry; Config dialog
 
 **Why:** where lines and curves overlap a click picks whichever is nearest,
 and getting at another one meant hiding things.
 
 **Added** (js/ui/pick-tabs.js)
-- With no tool, rest the cursor (~0.2 s) where 2 or more lines, curves or
-  points are within reach: each gets a small tab with its geometry-list
-  name (L12, C4, P2), on that geometry near the cursor, slid along it until
-  no tabs overlap - so lines drawn on top of each other get one each.
-- Hovering a tab highlights its geometry (and shows its badges / values in
-  *On hover*); clicking selects it, shift-click adds or removes.
-- The layout stays put while the cursor is near where they opened or on a
-  tab; moving away, a press elsewhere, zooming or picking a tool closes
-  them. Not shown over a point handle - a click there takes the point.
+- Every visible line and curve has a small tab out of its middle (a curve:
+  its apex), on the side away from its value and badges, white with a black
+  outline like the line. Where tabs would land on each other - parallel
+  lines close together, lines on top of each other - they slide apart
+  along their own geometry so each stays visible. Laid out in screen
+  pixels every render, so it holds at any zoom.
+- Hovering a tab highlights its geometry and shows its list name (L12,
+  C4); clicking selects it, shift-click adds or removes.
 
-**Tests:** tests/polyline.js (pick tabs).
+**Changed**
+- **Robot & Code is now Config**, with a third tab, **Display**: the
+  Badges and Values settings (moved out of the Sketch sidebar) and Tabs
+  shown / hidden. All saved with the project.
+
+**Tests:** tests/polyline.js (tabs).
 
 ## Display settings: badges and values on hover / on select
 
