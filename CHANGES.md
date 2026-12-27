@@ -33,8 +33,8 @@ clutter, and hiding lines to get at the one you want costs time in
 competition.
 
 **Added**
-- **Badges** and **Values** settings under Auto-constrain: *Always* (as
-  before), *On hover* (the geometry under the cursor, and anything
+- **Badges** and **Values** settings (now in Config > Display): *Always*
+  (as before), *On hover* (the default: the geometry under the cursor, and anything
   selected) or *On select* (only what is selected). A selected line or
   curve also shows its ends' badges; a constraint picked in the list
   always shows. Saved with the project (the app keeps nothing in browser

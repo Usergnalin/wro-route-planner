@@ -167,6 +167,7 @@ check('display settings: badges and values on hover / on select', () => {
     for (const id in ann) out[id] = { label: !!ann[id].label, badges: ann[id].badges.length };
     return out;
   };
+  RP.setDisplay('badges', 'always'); RP.setDisplay('values', 'always');
   let s = shown();
   assert(s[a.id].label && s[b.id].badges === 1, 'always: everything');
   RP.setDisplay('values', 'select');

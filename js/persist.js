@@ -91,7 +91,7 @@ RP.openProject = function(file) {
         RP.robotConfig = data.robotConfig ? JSON.parse(JSON.stringify(data.robotConfig)) : RP.freshRobotConfig();
         RP.codeConfig = data.codeConfig ? JSON.parse(JSON.stringify(data.codeConfig)) : RP.freshCodeConfig();
         if (data.display) {
-          RP.display = { badges: 'always', values: 'always', tabs: 'on' };
+          RP.display = { badges: 'hover', values: 'hover', tabs: 'on' };
           if (RP.setDisplay) ['badges', 'values', 'tabs'].forEach(function(k) { RP.setDisplay(k, data.display[k]); });
         }
         RP.ensureCodeConfig();  // backfill any fields missing from old saves

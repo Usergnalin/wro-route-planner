@@ -12,6 +12,7 @@ const { check, report } = makeRunner('constraint UI');
 function fresh() {
   const RP = loadApp(appFiles()).RP;
   RP.render = function () {};
+  RP.display.badges = RP.display.values = 'always';   // these check the layout, not the display setting
   RP.updateLayerList = function () {};
   RP.updateInfoPanel = function () {};
   RP.updateInstructions = function () {};

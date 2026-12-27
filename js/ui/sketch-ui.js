@@ -466,7 +466,7 @@ RP.selectedConstraintId = null;
 // selected). tabs: the pick tabs (js/ui/pick-tabs.js), 'on' / 'off'. Set in
 // Config > Display; saved with the project (the app keeps nothing in the
 // browser).
-RP.display = { badges: 'always', values: 'always', tabs: 'on' };
+RP.display = { badges: 'hover', values: 'hover', tabs: 'on' };
 RP.canvasHoverId = null;   // the geometry under the cursor on the canvas
 
 RP.setDisplay = function(key, mode) {
