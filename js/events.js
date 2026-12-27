@@ -287,6 +287,18 @@ RP.initEvents = function() {
         RP.render();
       }
 
+      // Geometry under the cursor (no tool, sketch mode): highlighted, and
+      // shows its badges and values when they're set to 'On hover'
+      var geoHover = null;
+      if (RP.editMode !== 'route' && RP.activeTool === 'constrain' && wrap.contains(e.target)) {
+        var gh = RP.sketchHitTest(p4.x, p4.y);
+        geoHover = gh ? gh.id : null;
+      }
+      if (geoHover !== RP.canvasHoverId) {
+        RP.canvasHoverId = geoHover;
+        RP.render();
+      }
+
       // Node hover detection
       var newHover = null;
       outer: for (var hri = 0; hri < RP.routes.length; hri++) {

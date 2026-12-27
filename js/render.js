@@ -70,7 +70,7 @@ RP.render = function() {
     // Route mode dims geometry to a guide — but a line picked in the
     // geometry list still has to stand out, or the list cannot be used to
     // find anything.
-    var isHover = RP.hoverGeoId === l.id;
+    var isHover = RP.hoverGeoId === l.id || RP.canvasHoverId === l.id;
     var color = isSel ? '#ffee44'
                       : (isHover ? RP.HOVER_GEO_COLOR
                       : (inRouteMode ? 'rgba(90,150,90,0.45)'
@@ -110,7 +110,7 @@ RP.render = function() {
     if (inRouteMode && routeRefs[smc.id]) continue;
     var smSel = RP.selectedLineId === smc.id ||
                 (RP.isSketchSelected ? RP.isSketchSelected(smc.id) : false);
-    var smHover = RP.hoverGeoId === smc.id;
+    var smHover = RP.hoverGeoId === smc.id || RP.canvasHoverId === smc.id;
     var smColor = smSel ? '#ffee44'
                         : (smHover ? RP.HOVER_GEO_COLOR
                         : (inRouteMode ? 'rgba(90,150,90,0.45)'
@@ -158,7 +158,7 @@ RP.render = function() {
     if (sp.visible === false) continue;
     var spSel = RP.selectedLineId === sp.id ||
                 (RP.isSketchSelected ? RP.isSketchSelected(sp.id) : false);
-    var spHover = RP.hoverGeoId === sp.id;
+    var spHover = RP.hoverGeoId === sp.id || RP.canvasHoverId === sp.id;
     var spColor = spSel ? '#ffee44'
                         : (spHover ? RP.HOVER_GEO_COLOR
                         : (inRouteMode ? 'rgba(150,190,150,0.5)'

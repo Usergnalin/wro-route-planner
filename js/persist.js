@@ -36,6 +36,7 @@ RP.saveProject = function() {
     routes: RP.serializeRoutes(),
     robotConfig: JSON.parse(JSON.stringify(RP.robotConfig)),
     codeConfig: JSON.parse(JSON.stringify(RP.codeConfig)),
+    display: { badges: RP.display.badges, values: RP.display.values },
     nextIds: { wp: RP.nextWpId, seg: RP.nextSegId, route: RP.nextRouteId,
                action: RP.nextActionId },
     activeRouteId: RP.activeRouteId
@@ -89,6 +90,10 @@ RP.openProject = function(file) {
         RP.activeRouteId = data.activeRouteId || (RP.routes.length > 0 ? RP.routes[0].id : null);
         RP.robotConfig = data.robotConfig ? JSON.parse(JSON.stringify(data.robotConfig)) : RP.freshRobotConfig();
         RP.codeConfig = data.codeConfig ? JSON.parse(JSON.stringify(data.codeConfig)) : RP.freshCodeConfig();
+        if (data.display) {
+          RP.display = { badges: 'always', values: 'always' };
+          if (RP.setDisplay) { RP.setDisplay('badges', data.display.badges); RP.setDisplay('values', data.display.values); }
+        }
         RP.ensureCodeConfig();  // backfill any fields missing from old saves
         RP.setRobotOverlay(false);
         RP.undoStack = [];

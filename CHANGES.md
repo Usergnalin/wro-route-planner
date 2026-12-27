@@ -1,5 +1,23 @@
 # Changes — 2026-12-16
 
+## Display settings: badges and values on hover / on select
+
+**Why:** on a busy mat every length and constraint badge at once is
+clutter, and hiding lines to get at the one you want costs time in
+competition.
+
+**Added**
+- **Badges** and **Values** settings under Auto-constrain: *Always* (as
+  before), *On hover* (the geometry under the cursor, and anything
+  selected) or *On select* (only what is selected). A selected line or
+  curve also shows its ends' badges; a constraint picked in the list
+  always shows. Saved with the project (the app keeps nothing in browser
+  storage).
+- **Hover highlight on the canvas**: with no tool, the line, curve or point
+  under the cursor is highlighted like a geometry-list hover.
+
+**Tests:** tests/polyline.js (display settings).
+
 ## Drawing like FreeCAD's sketcher: a default mode, one-shot tools, Polyline
 
 **Why:** Select and Constrain were two tools doing nearly the same thing

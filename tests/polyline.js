@@ -153,4 +153,38 @@ check('auto-constraints off: nothing guessed, but still joined (and closed)', ()
   assert(find(ents[2].p2) === find(ents[0].p1), 'closed');
 });
 
+check('display settings: badges and values on hover / on select', () => {
+  const RP = fresh();
+  const a = RP.addConstructionLine(0, 0, 200, 0).line;
+  const b = RP.addConstructionLine(0, 100, 200, 100).line;
+  RP.sketchSelection = [a.id]; RP.applyConstraint('distance');
+  RP.sketchSelection = [b.id]; RP.applyConstraint('horizontal');
+  RP.rebuildLines();
+  RP.sketchSelection = [];
+  RP.selectedLineId = null;
+  const shown = () => {
+    const ann = RP.buildAnnotations(), out = {};
+    for (const id in ann) out[id] = { label: !!ann[id].label, badges: ann[id].badges.length };
+    return out;
+  };
+  let s = shown();
+  assert(s[a.id].label && s[b.id].badges === 1, 'always: everything');
+  RP.setDisplay('values', 'select');
+  RP.setDisplay('badges', 'select');
+  s = shown();
+  assert(!s[a.id].label && !s[b.id].label && !s[b.id].badges, 'on select, nothing selected: nothing');
+  assert(RP.sketch.constraints[Object.keys(RP.sketch.constraints).find(k => RP.sketch.constraints[k].type === 'distance')], 'the dimension is still there');
+  assert(s[a.id].badges === 0, 'a hidden value does not turn into a badge');
+  RP.sketchSelection = [b.id];
+  s = shown();
+  assert(s[b.id].label && s[b.id].badges === 1 && !s[a.id].label, 'the selected line only');
+  RP.sketchSelection = [];
+  RP.canvasHoverId = a.id;
+  assert(!shown()[a.id].label, 'hover does nothing in on select');
+  RP.setDisplay('values', 'hover');
+  assert(shown()[a.id].label && !shown()[b.id].label, 'on hover: the hovered line');
+  RP.setDisplay('values', 'nonsense');
+  assert(RP.display.values === 'hover', 'bad values ignored');
+});
+
 if (!report()) process.exitCode = 1;

@@ -460,6 +460,45 @@ RP.refreshSketchUI = function() {
 // ======================================================================
 RP.selectedConstraintId = null;
 
+// When badges and values show on the canvas - a busy mat in competition
+// can't have them all up at once. Each is 'always', 'hover' (the geometry
+// under the cursor, and anything selected) or 'select' (only what is
+// selected). Saved with the project (the app keeps nothing in the browser).
+RP.display = { badges: 'always', values: 'always' };
+RP.canvasHoverId = null;   // the geometry under the cursor on the canvas
+
+RP.setDisplay = function(key, mode) {
+  if (mode !== 'always' && mode !== 'hover' && mode !== 'select') return;
+  RP.display[key] = mode;
+  RP.syncDisplayControls();
+  if (RP.render) RP.render();
+};
+
+RP.syncDisplayControls = function() {
+  ['badges', 'values'].forEach(function(k) {
+    var el = typeof document !== 'undefined' && document.getElementById('display-' + k);
+    if (el) el.value = RP.display[k];
+  });
+};
+
+// What a mode lets through: a test on a set of entity ids. The focus is the
+// selection (plus the hovered geometry for 'hover') and the points of the
+// lines and curves in it, so a selected line also shows its ends' badges.
+RP.annotationFilter = function(mode) {
+  if (mode === 'always') return function() { return true; };
+  var sk = RP.sketch, focus = {};
+  function add(id) {
+    var e = id != null && sk.entities[id];
+    if (!e) return;
+    focus[id] = true;
+    ['p1', 'p2', 'vertex', 'vertex2'].forEach(function(k) { if (e[k] != null) focus[e[k]] = true; });
+  }
+  (RP.sketchSelection || []).forEach(add);
+  add(RP.selectedLineId);
+  if (mode === 'hover') { add(RP.canvasHoverId); add(RP.hoverGeoId); }
+  return function(ids) { return ids.some(function(id) { return focus[id]; }); };
+};
+
 RP.buildAnnotations = function() {
   var sk = RP.sketch;
   var ann = {};
@@ -492,8 +531,22 @@ RP.buildAnnotations = function() {
       a.driverId = c.id;
       continue;
     }
-    ensure(c.refs[0]).badges.push({ id: c.id, type: c.type, value: c.value });
+    ensure(c.refs[0]).badges.push({ id: c.id, type: c.type, value: c.value, refs: c.refs });
   }
+
+  // The display settings: worked out after the above, so a hidden value
+  // doesn't turn its dimension into a badge. A constraint picked in the
+  // list always shows.
+  var valueOk = RP.annotationFilter(RP.display.values);
+  var badgeOk = RP.annotationFilter(RP.display.badges);
+  Object.keys(ann).forEach(function(id) {
+    var a = ann[id];
+    if (a.label && !valueOk([Number(id)]) && (a.driverId == null || a.driverId !== RP.selectedConstraintId)) {
+      a.label = null;
+      a.driverId = null;
+    }
+    a.badges = a.badges.filter(function(b) { return b.id === RP.selectedConstraintId || badgeOk(b.refs); });
+  });
   return ann;
 };
 
@@ -1142,6 +1195,11 @@ RP.wireConstraintPanel = function() {
       });
     })(btns[i]);
   }
+  ['badges', 'values'].forEach(function(k) {
+    var sel = document.getElementById('display-' + k);
+    if (sel) sel.addEventListener('change', function() { RP.setDisplay(k, sel.value); });
+  });
+  RP.syncDisplayControls();
   var auto = document.getElementById('btn-auto-constrain');
   if (auto) {
     auto.addEventListener('click', function() {
