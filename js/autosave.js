@@ -34,7 +34,7 @@ var RP = window.RP || {};
 
   RP.projectName = null;
 
-  // Config > Saving. Off: the file is written only by an explicit save, so
+  // Config > General (Autosave). Off: the file is written only by an explicit save, so
   // nothing here may quietly write "just this once" either.
   RP.autosaveOn = true;
   RP.setAutosave = function(on) {

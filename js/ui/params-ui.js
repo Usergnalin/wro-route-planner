@@ -11,9 +11,10 @@
       tokens are only how it is shown — so what is saved, rendered and
       tested is exactly what RP.parseTemplate reads.
 
-   2. The Code tab of the Robot & Code dialog: one page per movement with
-      its template(s), its built-ins and its parameter table, plus a
-      General page for the project-wide fields.
+   2. The Code & parameters tab of the Config dialog: one page per
+      movement with its template(s), its built-ins and its parameter
+      table, plus an Output page for the project-wide fields (the page key
+      is still 'general').
 
    3. The parameter rows in the route panel, for the selected action.
    ======================================================================== */
@@ -360,7 +361,7 @@ var RP = window.RP || {};
 
   function navHTML() {
     var h = '<button class="mv-nav-item' + (currentPage === 'general' ? ' active' : '') +
-            '" data-page="general">' + RP.icon('settings') + '<span>General</span></button>' +
+            '" data-page="general">' + RP.icon('code') + '<span>Output</span></button>' +
             '<div class="mv-nav-sep">Movements</div>';
     RP.MOVEMENTS.forEach(function(m) {
       h += '<button class="mv-nav-item' + (currentPage === m.key ? ' active' : '') + '" data-page="' + m.key + '">' +
@@ -579,7 +580,7 @@ var RP = window.RP || {};
     RP.renderMovementEditor();
   });
 
-  // Open Robot & Code on its Code tab.
+  // Open Config on its Code & parameters tab.
   RP.openCodeTab = function() {
     if (!RP.robotOverlayVisible) RP.setRobotOverlay(true);
     var tab = document.querySelector('[data-tab-target="code"]');

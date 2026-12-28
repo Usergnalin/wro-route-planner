@@ -570,4 +570,21 @@ check('align rejects a selection that fits neither horizontal nor vertical', () 
   assert(!RP.canApplyConstraint('align'), 'two lines should not fit align');
 });
 
+check('colours: hex codes, defaults for anything missing or invalid, used for the status colour', () => {
+  const RP = fresh();
+  assert(RP.parseHex('#6CF') === '#66ccff' && RP.parseHex('66ccff') === '#66ccff', 'short and #-less codes');
+  assert(RP.parseHex('#66ccf') === null && RP.parseHex('blue') === null, 'not a colour');
+  RP.setColors({ geoUnder: '#123456', geoFull: 'nope' });
+  assert(RP.colors.geoUnder === '#123456', 'set');
+  assert(RP.colors.geoFull === '#66ccff', 'invalid: the default');
+  assert(RP.colors.routeForward === '#44aaff', 'missing: the default');
+  RP.sketch.status = 'under';
+  assert(RP.sketchStatusColor() === '#123456', 'the canvas uses it');
+  assert(RP.colorShade('#ffffff', 0.5) === '#808080', 'darker shade');
+  assert(RP.colorAlpha('#ff0000', 0.5) === 'rgba(255,0,0,0.5)', 'see-through');
+  assert(RP.projectData().colors.geoUnder === '#123456', 'saved with the project');
+  RP.setColors(null);
+  assert(RP.colors.geoUnder === '#ffffff', 'reset');
+});
+
 if (!report()) process.exitCode = 1;

@@ -667,7 +667,7 @@ RP.flipDriveAxis = function() {
 
 // The robot's reach from its turning centre, in mm: how far the body
 // sticks out ahead of, behind and either side of the point it pivots
-// about. Used by the collision sweep, and reported in Robot & Code so the
+// about. Used by the collision sweep, and reported in Config > General so the
 // drive axis can be checked against the drawing.
 //
 // Returns null when there is no body or no calibration to convert with.

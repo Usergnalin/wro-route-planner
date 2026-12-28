@@ -37,6 +37,7 @@ RP.projectData = function() {
     codeConfig: RP.codeConfig,
     autosave: RP.autosaveOn,
     display: { badges: RP.display.badges, values: RP.display.values, tabs: RP.display.tabs },
+    colors: Object.assign({}, RP.colors),
     nextIds: { wp: RP.nextWpId, seg: RP.nextSegId, route: RP.nextRouteId,
                action: RP.nextActionId },
     activeRouteId: RP.activeRouteId
@@ -128,6 +129,10 @@ RP.openProject = function(file, handle) {
         if (data.display) {
           RP.display = { badges: 'hover', values: 'hover', tabs: 'on' };
           if (RP.setDisplay) ['badges', 'values', 'tabs'].forEach(function(k) { RP.setDisplay(k, data.display[k]); });
+        }
+        if (data.colors) {
+          RP.setColors(data.colors);
+          if (RP.renderColorSettings) RP.renderColorSettings();
         }
         RP.setAutosave(data.autosave !== false);   // absent in older files: on
         RP.ensureCodeConfig();  // backfill any fields missing from old saves

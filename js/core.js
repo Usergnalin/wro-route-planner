@@ -278,8 +278,56 @@ RP.hoverActionId = null;   // route action list (moves, turns, checkpoints)
 // state. It has to survive being drawn over a bright photo of a
 // competition mat, so it stays close to opaque — much below this and the
 // preview simply is not visible on a light background.
-RP.HOVER_GEO_COLOR   = 'rgba(255,238,68,0.85)';   // vs selected #ffee44
-RP.HOVER_ROUTE_COLOR = 'rgba(255,217,102,0.85)';  // vs selected #ffd966
+// ---- colours (Config > Appearance) -------------------------------------
+// Every colour the canvas uses for geometry and routes, set by hex code and
+// saved with the project. Sketch colours say what the solver thinks; route
+// colours say how a leg is driven - kept apart (Sketch mode shows only the
+// first). Faded and darker variants are worked out from these.
+RP.COLOR_DEFS = [
+  { group: 'Sketch', key: 'geoUnder',     label: 'Under-constrained', def: '#ffffff' },
+  { group: 'Sketch', key: 'geoFull',      label: 'Fully constrained', def: '#66ccff' },
+  { group: 'Sketch', key: 'geoRedundant', label: 'Redundant',         def: '#ffaa44' },
+  { group: 'Sketch', key: 'geoConflict',  label: 'Conflicting',       def: '#ff4444' },
+  { group: 'Sketch', key: 'geoSelected',  label: 'Selected',          def: '#ffee44' },
+  { group: 'Sketch', key: 'geoHover',     label: 'Hovered',           def: '#ffee44' },
+  { group: 'Sketch', key: 'fieldWall',    label: 'Field walls',       def: '#bebecd' },
+  { group: 'Sketch', key: 'obstacle',     label: 'Obstacles',         def: '#ff5a5a' },
+  { group: 'Sketch', key: 'driveAxis',    label: 'Drive axis',        def: '#33e0ff' },
+  { group: 'Route',  key: 'routeForward',   label: 'Forward',      def: '#44aaff' },
+  { group: 'Route',  key: 'routeReverse',   label: 'Reversing',    def: '#ff8844' },
+  { group: 'Route',  key: 'routeLineTrace', label: 'Line trace',   def: '#44ff88' },
+  { group: 'Route',  key: 'routeWallAlign', label: 'Wall align',   def: '#e0e0e0' },
+  { group: 'Route',  key: 'routeTeleport',  label: 'Teleport',     def: '#ffaa00' },
+  { group: 'Route',  key: 'routeSelected',  label: 'Selected leg', def: '#ffd966' }
+];
+RP.colors = {};
+
+// '#rgb' or '#rrggbb' (the # optional) -> '#rrggbb', or null
+RP.parseHex = function(v) {
+  var m = String(v == null ? '' : v).trim().replace(/^#/, '').toLowerCase();
+  if (/^[0-9a-f]{3}$/.test(m)) m = m[0] + m[0] + m[1] + m[1] + m[2] + m[2];
+  return /^[0-9a-f]{6}$/.test(m) ? '#' + m : null;
+};
+// The same colour at an opacity, or darkened by a factor (0..1)
+RP.colorAlpha = function(hex, a) {
+  var n = parseInt(hex.slice(1), 16);
+  return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+};
+RP.colorShade = function(hex, k) {
+  var n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255];
+  return '#' + c.map(function(x) { return ('0' + Math.round(x * k).toString(16)).slice(-2); }).join('');
+};
+
+// Set colours from a saved table (missing or invalid keys: the default)
+RP.setColors = function(saved) {
+  RP.COLOR_DEFS.forEach(function(d) {
+    RP.colors[d.key] = (saved && RP.parseHex(saved[d.key])) || d.def;
+  });
+  // Hover is the hover colour a shade see-through, as it always was
+  RP.HOVER_GEO_COLOR = RP.colorAlpha(RP.colors.geoHover, 0.85);
+  RP.HOVER_ROUTE_COLOR = RP.colorAlpha(RP.colors.routeSelected, 0.85);
+};
+RP.setColors(null);
 
 // Last mouse position
 RP.lastMouseImg = { x: 0, y: 0 };

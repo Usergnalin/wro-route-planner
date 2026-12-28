@@ -1,5 +1,25 @@
 # Changes — 2026-12-28
 
+## Colours you can set; Config regrouped
+
+**Added:** Config > Appearance lists every colour the canvas uses -
+Sketch: under-constrained, fully constrained, redundant, conflicting,
+selected, hovered, field walls, obstacles, drive axis; Route: forward,
+reversing, line trace, wall align, teleport, selected leg - each as a hex
+code (`#66ccff` or `#6cf`) with a swatch of it, applied as you type. A code
+that isn't a colour is marked and not applied. "Reset colours to defaults"
+puts them all back. Saved with the project. Faded variants (hover, field
+walls, Route-mode guides) and the darker shade of a route that isn't the
+active one are worked out from them (js/core.js RP.COLOR_DEFS,
+js/ui/colors-ui.js).
+
+**Changed:** Config's tabs are **General** (robot start pose, drift,
+autosave), **Appearance** (badges, values, tabs, colours) and **Code &
+parameters**. That tab's own "General" page is now **Output** (comment
+prefix, unit, true/false), so the two aren't confused.
+
+**Tests:** tests/sketch-ui.js (colours).
+
 ## Fix: Sketch mode shows sketch colours only
 
 **Why:** Sketch mode drew routes at 35% opacity over their sketch lines, so

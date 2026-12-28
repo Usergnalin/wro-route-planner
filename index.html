@@ -219,17 +219,17 @@
   <div class="modal-head">
     <h3 id="robot-overlay-title">Config</h3>
     <div class="modal-tabs" role="tablist">
-      <button class="modal-tab active" data-tab-target="robot" role="tab" aria-selected="true"><i data-icon="robot"></i><span>Robot</span></button>
+      <button class="modal-tab active" data-tab-target="general" role="tab" aria-selected="true"><i data-icon="settings"></i><span>General</span></button>
+      <button class="modal-tab" data-tab-target="appearance" role="tab" aria-selected="false"><i data-icon="eye"></i><span>Appearance</span></button>
       <button class="modal-tab" data-tab-target="code" role="tab" aria-selected="false"><i data-icon="code"></i><span>Code &amp; parameters</span></button>
-      <button class="modal-tab" data-tab-target="display" role="tab" aria-selected="false"><i data-icon="eye"></i><span>Display</span></button>
-      <button class="modal-tab" data-tab-target="saving" role="tab" aria-selected="false"><i data-icon="save"></i><span>Saving</span></button>
     </div>
     <button id="btn-robot-close" class="icon-btn" title="Close (Esc)" aria-label="Close"><i data-icon="close"></i></button>
   </div>
   <div class="modal-body">
 
-  <div data-tab-pane="robot">
-    <h4 class="modal-section">Start pose</h4>
+  <!-- The robot, and saving -->
+  <div data-tab-pane="general">
+    <h4 class="modal-section">Robot start pose</h4>
     <div class="kv-grid">
       <span class="kv-k">Position</span><span id="robot-start-label" class="kv-v">not set</span>
       <span class="kv-k">Heading</span><span id="robot-heading-label" class="kv-v">0°</span>
@@ -244,10 +244,15 @@
     <div id="robot-derived" class="hint" style="display:none"></div>
     <label class="field-row">Drift (mm per mm driven) <input type="number" id="robot-drift" value="0" min="0" max="1" step="0.005"></label>
     <div class="hint">Positional uncertainty gained per mm driven, reset per-axis by wall aligns and line traces. 0 turns the model off. Measure it on your own robot — a guessed number would inflate every warning.</div>
+
+    <!-- Autosave (js/autosave.js), saved with the project -->
+    <h4 class="modal-section">Autosave</h4>
+    <label class="field-row">Save edits to the project file <select id="autosave-mode"><option value="on">Automatically</option><option value="off">Only when I save</option></select></label>
+    <div class="hint" id="autosave-hint">Automatically: a few seconds after each edit, once the project has a file. Only when I save: nothing is written until Ctrl+S. Saved with the project.</div>
   </div>
 
-  <!-- Canvas display, saved with the project -->
-  <div data-tab-pane="display" class="hidden">
+  <!-- Canvas display and colours, saved with the project -->
+  <div data-tab-pane="appearance" class="hidden">
     <h4 class="modal-section">Sketch annotations</h4>
     <label class="field-row">Constraint badges <select id="display-badges"><option value="always">Always</option><option value="hover">On hover</option><option value="select">On select</option></select></label>
     <label class="field-row">Values (lengths, radii) <select id="display-values"><option value="always">Always</option><option value="hover">On hover</option><option value="select">On select</option></select></label>
@@ -255,16 +260,11 @@
     <h4 class="modal-section">Geometry tabs</h4>
     <label class="field-row">Tabs on lines and curves <select id="display-tabs"><option value="on">Shown</option><option value="off">Hidden</option></select></label>
     <div class="hint">A small tab in the middle of every line and curve; where geometry overlaps they slide apart so each can be hovered and clicked.</div>
+    <!-- Built by js/ui/colors-ui.js from RP.COLOR_DEFS -->
+    <div id="color-settings"></div>
   </div>
 
-  <!-- Autosave (js/autosave.js), saved with the project -->
-  <div data-tab-pane="saving" class="hidden">
-    <h4 class="modal-section">Autosave</h4>
-    <label class="field-row">Save edits to the project file <select id="autosave-mode"><option value="on">Automatically</option><option value="off">Only when I save</option></select></label>
-    <div class="hint" id="autosave-hint">Automatically: a few seconds after each edit, once the project has a file. Only when I save: nothing is written until Ctrl+S. Saved with the project.</div>
-  </div>
-
-  <!-- Built by js/ui/params-ui.js: General, then one page per movement. -->
+  <!-- Built by js/ui/params-ui.js: Output, then one page per movement. -->
   <div data-tab-pane="code" class="hidden code-layout">
     <nav id="movement-nav" aria-label="Movements"></nav>
     <div id="movement-page"></div>
@@ -310,6 +310,7 @@
 <script src="js/ui/sketch-ui.js"></script>
 <script src="js/ui/polyline.js"></script>
 <script src="js/ui/pick-tabs.js"></script>
+<script src="js/ui/colors-ui.js"></script>
 <script src="js/ui/route-ui.js"></script>
 <script src="js/ui/params-ui.js"></script>
 <script src="js/ui/sim-ui.js"></script>

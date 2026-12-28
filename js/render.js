@@ -83,19 +83,19 @@ RP.render = function() {
     // geometry list still has to stand out, or the list cannot be used to
     // find anything.
     var isHover = RP.hoverGeoId === l.id || RP.canvasHoverId === l.id;
-    var color = isSel ? '#ffee44'
+    var color = isSel ? RP.colors.geoSelected
                       : (isHover ? RP.HOVER_GEO_COLOR
                       : (inRouteMode ? 'rgba(90,150,90,0.45)'
                                      : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#ffffff')));
     // Field walls are fixed reference geometry, not something you drew.
     var isField = l.role === 'field';
-    if (isField && !isSel && !isHover) color = inRouteMode ? 'rgba(200,200,210,0.30)' : 'rgba(190,190,205,0.75)';
+    if (isField && !isSel && !isHover) color = RP.colorAlpha(RP.colors.fieldWall, inRouteMode ? 0.30 : 0.75);
     // Obstacles and the drive axis are read at a glance rather than
     // looked up, so they keep their own colour whatever the solver
     // status is: red for "do not drive through this", cyan for the
     // robot's own frame.
-    if (l.role === RP.OBSTACLE_ROLE && !isSel && !isHover) color = inRouteMode ? 'rgba(255,90,90,0.55)' : '#ff5a5a';
-    if (l.role === RP.DRIVE_ROLE && !isSel && !isHover) color = '#33e0ff';
+    if (l.role === RP.OBSTACLE_ROLE && !isSel && !isHover) color = inRouteMode ? RP.colorAlpha(RP.colors.obstacle, 0.55) : RP.colors.obstacle;
+    if (l.role === RP.DRIVE_ROLE && !isSel && !isHover) color = RP.colors.driveAxis;
     // Hover is drawn thicker than selection for the same reason the route
     // halo is: the cursor is over the list, not the geometry.
     var width = (isHover ? 4.5 : (isSel ? 3 : 2)) / RP.scale;
@@ -119,12 +119,12 @@ RP.render = function() {
     var smSel = RP.selectedLineId === smc.id ||
                 (RP.isSketchSelected ? RP.isSketchSelected(smc.id) : false);
     var smHover = RP.hoverGeoId === smc.id || RP.canvasHoverId === smc.id;
-    var smColor = smSel ? '#ffee44'
+    var smColor = smSel ? RP.colors.geoSelected
                         : (smHover ? RP.HOVER_GEO_COLOR
                         : (inRouteMode ? 'rgba(90,150,90,0.45)'
                                        : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#ffffff')));
     if (smc.role === RP.OBSTACLE_ROLE && !smSel && !smHover) {
-      smColor = inRouteMode ? 'rgba(255,90,90,0.55)' : '#ff5a5a';
+      smColor = inRouteMode ? RP.colorAlpha(RP.colors.obstacle, 0.55) : RP.colors.obstacle;
     }
     // The tangents through the corner point(s), faint, so it is obvious
     // the corner points are the handles that shape it.
@@ -182,7 +182,7 @@ RP.render = function() {
     var spSel = RP.selectedLineId === sp.id ||
                 (RP.isSketchSelected ? RP.isSketchSelected(sp.id) : false);
     var spHover = RP.hoverGeoId === sp.id || RP.canvasHoverId === sp.id;
-    var spColor = spSel ? '#ffee44'
+    var spColor = spSel ? RP.colors.geoSelected
                         : (spHover ? RP.HOVER_GEO_COLOR
                         : (inRouteMode ? 'rgba(150,190,150,0.5)'
                                        : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#ffffff')));
@@ -239,7 +239,7 @@ RP.render = function() {
     if (!r.segments || r.segments.length === 0) {
       // Route with single node only — draw dot
       var soloNode = r.nodes[0];
-      ctx.fillStyle = r.id === RP.activeRouteId ? '#44aaff' : '#4488cc';
+      ctx.fillStyle = r.id === RP.activeRouteId ? RP.colors.routeForward : RP.colorShade(RP.colors.routeForward, 0.8);
       ctx.beginPath();
       ctx.arc(soloNode.x, soloNode.y, 4.5 / RP.scale, 0, Math.PI * 2);
       ctx.fill();
@@ -247,12 +247,14 @@ RP.render = function() {
     }
 
     var isActive = r.id === RP.activeRouteId;
-    var baseColor  = isActive ? '#44aaff' : '#4488cc';
-    var revColor   = isActive ? '#ff8844' : '#cc6633';
-    var teleColor  = '#ffaa00';
-    var ltColor    = isActive ? '#44ff88' : '#33cc66';
-    var waColor    = '#e0e0e0';
-    var selColor   = '#ffd966';
+    // Config > Appearance; a route that isn't the active one a shade darker
+    var C = RP.colors, inact = function(c) { return isActive ? c : RP.colorShade(c, 0.8); };
+    var baseColor  = inact(C.routeForward);
+    var revColor   = inact(C.routeReverse);
+    var teleColor  = C.routeTeleport;
+    var ltColor    = inact(C.routeLineTrace);
+    var waColor    = C.routeWallAlign;
+    var selColor   = C.routeSelected;
 
     // The old graph's longest path: still numbers the nodes and places the
     // hover turn annotation (it no longer dims anything)
@@ -739,8 +741,8 @@ RP.render = function() {
       var ax = rf.ox, ay = rf.oy;
       var len = 26 / RP.scale;
       var hx = ax + rf.cos * len, hy = ay + rf.sin * len;
-      ctx.strokeStyle = '#33e0ff';
-      ctx.fillStyle = '#33e0ff';
+      ctx.strokeStyle = RP.colors.driveAxis;
+      ctx.fillStyle = RP.colors.driveAxis;
       ctx.lineWidth = 2 / RP.scale;
       // Turning centre.
       ctx.beginPath();
@@ -763,7 +765,7 @@ RP.render = function() {
         ctx.strokeStyle = 'rgba(0,0,0,0.85)';
         ctx.lineWidth = 3 / RP.scale;
         ctx.strokeText('forward', hx + 5 / RP.scale, hy - 3 / RP.scale);
-        ctx.fillStyle = '#33e0ff';
+        ctx.fillStyle = RP.colors.driveAxis;
         ctx.fillText('forward', hx + 5 / RP.scale, hy - 3 / RP.scale);
       }
     }

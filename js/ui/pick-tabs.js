@@ -13,7 +13,7 @@
    geometry.
 
    Tabs are sized on the mat (mm), so they shrink as you zoom out, capped
-   so they don't get huge zoomed in. Config > Display turns them off.
+   so they don't get huge zoomed in. Config > Appearance turns them off.
    ======================================================================== */
 var RP = window.RP || {};
 

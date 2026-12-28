@@ -28,6 +28,9 @@ RP.sketchStatusInfo = function() {
   var sk = RP.sketch;
   var st = (sk && sk.status) || 'empty';
   var info = RP.SKETCH_STATUS[st] || RP.SKETCH_STATUS.empty;
+  // The canvas colour is the user's (Config > Appearance)
+  var key = { empty: 'geoUnder', under: 'geoUnder', full: 'geoFull', redundant: 'geoRedundant', conflict: 'geoConflict' }[st] || 'geoUnder';
+  if (RP.colors && RP.colors[key]) info = { color: RP.colors[key], tone: info.tone, text: info.text };
   var text = info.text;
   if (st === 'under' && sk) text += ' (' + sk.dof + ' DOF)';
   return { status: st, color: info.color, tone: info.tone, text: text };
@@ -464,7 +467,7 @@ RP.selectedConstraintId = null;
 // can't have them all up at once. Each is 'always', 'hover' (the geometry
 // under the cursor, and anything selected) or 'select' (only what is
 // selected). tabs: the pick tabs (js/ui/pick-tabs.js), 'on' / 'off'. Set in
-// Config > Display; saved with the project (the app keeps nothing in the
+// Config > Appearance; saved with the project (the app keeps nothing in the
 // browser).
 RP.display = { badges: 'hover', values: 'hover', tabs: 'on' };
 RP.canvasHoverId = null;   // the geometry under the cursor on the canvas
@@ -630,7 +633,7 @@ RP.drawSketchOverlay = function(ctx) {
       var selP = RP.isSketchSelected(p.id);
       ctx.beginPath();
       ctx.arc(p.x, p.y, (selP ? 5 : 3.5) / s, 0, Math.PI * 2);
-      ctx.fillStyle = selP ? '#ffee44' : '#88ddff';
+      ctx.fillStyle = selP ? RP.colors.geoSelected : '#88ddff';
       ctx.fill();
       ctx.strokeStyle = 'rgba(0,0,0,0.75)';
       ctx.lineWidth = 1 / s;
@@ -694,7 +697,7 @@ RP.drawSketchOverlay = function(ctx) {
         if (RP.selectedConstraintId === a.driverId) {
           ctx.beginPath();
           ctx.arc(lx, ly, 11 / s, 0, Math.PI * 2);
-          ctx.strokeStyle = '#ffee44';
+          ctx.strokeStyle = RP.colors.geoSelected;
           ctx.lineWidth = 1.5 / s;
           ctx.stroke();
         }
@@ -713,11 +716,11 @@ RP.drawSketchOverlay = function(ctx) {
         var bx = ax + nx * off + tx * along;
         var by = ay + ny * off + ty * along;
         var isSelB = RP.selectedConstraintId === badge.id;
-        RP.drawConstraintIcon(ctx, badge.type, bx, by, size, isSelB ? '#ffee44' : '#ffd166');
+        RP.drawConstraintIcon(ctx, badge.type, bx, by, size, isSelB ? RP.colors.geoSelected : '#ffd166');
         if (isSelB) {
           ctx.beginPath();
           ctx.arc(bx, by, 10 / s, 0, Math.PI * 2);
-          ctx.strokeStyle = '#ffee44';
+          ctx.strokeStyle = RP.colors.geoSelected;
           ctx.lineWidth = 1.5 / s;
           ctx.stroke();
         }
@@ -1203,6 +1206,7 @@ RP.wireConstraintPanel = function() {
     if (sel) sel.addEventListener('change', function() { RP.setDisplay(k, sel.value); });
   });
   RP.syncDisplayControls();
+  if (RP.renderColorSettings) RP.renderColorSettings();
   var auto = document.getElementById('btn-auto-constrain');
   if (auto) {
     auto.addEventListener('click', function() {

@@ -114,7 +114,7 @@ var RP = window.RP || {};
     });
   };
 
-  // ---- tabs (the Robot & Code dialog) ---------------------------------
+  // ---- tabs (the Config dialog) ---------------------------------
   var tabBtns = document.querySelectorAll('[data-tab-target]');
   for (var t = 0; t < tabBtns.length; t++) {
     (function(btn) {

@@ -161,7 +161,7 @@ All modules extend the shared `window.RP` namespace. `core.js` initializes the n
 - **Uncertainty is a box in MAT axes, and is off by default** — dead-reckoning drift grows an axis-aligned uncertainty box with distance driven, and each move that re-references something the robot can actually sense collapses it onto the direction that move does NOT measure: a wall align fixes distance to the wall but not position along it; a line trace fixes lateral but not along-track; a junction trace fixes both. Mat axes rather than robot-local, because that is the frame the corrections live in. `driftPerMm` defaults to **0** on purpose — the rate is a property of one robot on one surface, and inventing a plausible default would silently inflate every collision warning on a guess.
 - **Certain and possible collisions are counted separately** — a hit is `certain` if the body collides at its true size, and merely possible if only the drift-inflated envelope reaches it. Collapsing the two would let a real collision hide among speculative ones.
 - **A wall align trusts the geometry, exactly like a line trace** — it says what the robot DOES at the end of a leg; it is not a reason to move where the leg ends. Nothing is auto-constrained, nothing is auto-deleted, and switching a move's mode never writes to the sketch. Draw the end point where the turning centre should come to rest; if you want it held off a wall by the body's overhang, apply a **Distance to line** constraint yourself, in the sketcher, where you can see it and it can be solved against everything else you drew. (This replaced an automatic `point_line_distance` that fought the user's own constraints and shifted geometry the moment a move changed mode. Projects made before it keep their constraints as ordinary geometry — nothing touches them on load.)
-- **The robot's extents are measured from the drawn body** — `RP.robotExtentsMm()` is what the collision sweep uses, and it is reported in Robot & Code so the drive axis can be checked against the drawing.
+- **The robot's extents are measured from the drawn body** — `RP.robotExtentsMm()` is what the collision sweep uses, and it is reported in Config > General so the drive axis can be checked against the drawing.
 - **The solver stops when iterating stops paying, not at a fixed tolerance** — `tol` is an absolute residual, but coordinates are not: a mat-sized sketch runs to six figures of pixels, where 1e-9 is finer than a double can represent, so a perfectly-solved sketch could never trip it and re-ran its whole iteration budget on every solve. `RP.Sketch.solve` therefore also exits when the residual is already under `conflictTol` and a further iteration cannot improve it by 10%, and caps the damped-retry search at `RP.Sketch.MAX_LM_RETRIES` (each retry is a full O(n³) factorisation, and damping only ever shrinks the step). Genuine conflicts are unaffected — the diminishing-returns exit only applies below `conflictTol`.
 - **Endpoint tangency is FreeCAD's, oriented** — `smooth_tangent_at` is the signed angle between the line's own direction and the curve's direction at the end they share (towards the corner point next to it), locked to 0 or π when it is made (planegcs' `ConstraintAngleViaPoint`). "Corner point on the line" says the same thing but is just as satisfied by a line folded back over the curve, so drags could fold a line through zero length and call it solved; locked, a fold is an error of π. Corner points stay free to be put on lines by hand, which is how a U-turn's middle tangent is constrained.
 - **Drags have priorities, like FreeCAD's** — the sketch's constraints always win, and the cursor is satisfied only as far as they allow. A drag is a session (`RP.Sketch.dragPoint` … `endDrag`) that remembers every line's length; soft rows, zero above the floor, resist any of them dropping below 10% of that. Free ends therefore stay put as they always did until a line gets short, and then get pushed ahead instead of the line collapsing to a point with no direction. An out-of-reach cursor becomes a soft target; a move that would break a curve (its corner points no longer making one) or swing one of its ends round, or turn a solvable sketch red is refused — dragging a corner point across the chord to make the curve turn the other way is allowed, and the point waits for the next mouse event. Geometry not connected to the dragged point is frozen, which is exact and keeps each move to the piece being dragged.
@@ -262,7 +262,8 @@ All modules extend the shared `window.RP` namespace. `core.js` initializes the n
       after point, M switches straight / curve (tangent where they meet),
       right-click / Esc / Enter / double-click ends it, the first point
       closes it
-- [x] Less clutter: in Config > Display, **Badges** and **Values** each
+- [x] Config dialog: **General** (robot start pose, drift, autosave), **Appearance** (badges, values, tabs, and every canvas colour as a hex code with a swatch), **Code & parameters** (Output page, then one page per movement)
+- [x] Less clutter: in Config > Appearance, **Badges** and **Values** each
       show Always, On hover or On select (saved with the project); every
       line and curve has a small tab at its middle / apex, and tabs that
       would overlap slide apart, so overlapping geometry can still be
@@ -323,7 +324,7 @@ All modules extend the shared `window.RP` namespace. `core.js` initializes the n
 ### Persistence
 - [x] Save/Open projects as `.json` files (includes image, routes, calibration, config)
 - [x] **Autosave to the same file** in Chrome and Edge, once saved or opened (Ctrl+S); other
-      browsers download a copy. Can be turned off per project in Config > Saving. Warns before leaving with unsaved changes
+      browsers download a copy. Can be turned off per project in Config > General. Warns before leaving with unsaved changes
 - [x] **Replace the mat photo** without losing the project (open or drop an image)
 - [x] Undo/Redo (80 levels, covers all mutations)
 
@@ -358,10 +359,10 @@ All modules extend the shared `window.RP` namespace. `core.js` initializes the n
       it for a panel showing the turning centre, reach ahead/behind and body size,
       with **⇄ Reverse forward direction** to swap which end is the nose
 - [x] Body reach ahead/behind/either side of the turning centre measured from the
-      drawing and reported in Robot & Code — it is what the collision sweep uses
+      drawing and reported in Config > General — it is what the collision sweep uses
 - [x] Obstacles: right-click mat geometry → Mark as obstacle. Rendered red,
       collected by `RP.obstacleSegments()` for the simulator
-- [x] **Positional uncertainty** — set Drift (mm per mm driven) in Robot & Code and
+- [x] **Positional uncertainty** — set Drift (mm per mm driven) in Config > General and
       the swept body grows as the robot dead-reckons, shrinking again at each wall
       align (normal axis), line trace (lateral) and junction trace (both). Hits
       only the drifted envelope reaches are listed as "possible" in amber with a
