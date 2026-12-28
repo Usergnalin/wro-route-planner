@@ -535,6 +535,8 @@ RP.snapshotState = function() {
   return {
     // Both sketch documents, plus which was active — see RP.serializeAllDocs.
     docs: RP.serializeAllDocs(),
+    // By reference: a photo is only ever swapped whole, never edited.
+    photo: RP.img ? { img: RP.img, url: RP.imgDataUrl, w: RP.imgNaturalW, h: RP.imgNaturalH } : null,
     routes: RP.serializeRoutes ? RP.serializeRoutes() : JSON.parse(JSON.stringify(RP.routes)),
     activeRouteId: RP.activeRouteId,
     nextActionId: RP.nextActionId,
@@ -561,6 +563,12 @@ RP.restoreState = function(s) {
     RP.deserializeSketch(s.sketch);
     RP.constructionMeta = JSON.parse(JSON.stringify(s.construction || {}));
     RP.rebuildLines();
+  }
+  if (s.photo) {
+    RP.img = s.photo.img;
+    RP.imgDataUrl = s.photo.url;
+    RP.imgNaturalW = s.photo.w;
+    RP.imgNaturalH = s.photo.h;
   }
   RP.routes = JSON.parse(JSON.stringify(s.routes));
   RP.activeRouteId = s.activeRouteId;
@@ -638,8 +646,8 @@ RP.zoomAt = function(factor, sx, sy) {
 RP.resetView = function() {
   if (!RP.img) return;
   var size = RP.getCanvasSize();
-  var iw = RP.img.naturalWidth || RP.img.width;
-  var ih = RP.img.naturalHeight || RP.img.height;
+  var iw = RP.imgNaturalW;
+  var ih = RP.imgNaturalH;
   var pad = 40;
   var availW = size.w - pad * 2, availH = size.h - pad * 2;
   RP.scale = Math.min(availW / iw, availH / ih);

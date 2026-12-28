@@ -98,6 +98,7 @@ function loadApp(files) {
   ctx.confirm = () => true;
   ctx.setTimeout = setTimeout;
   ctx.clearTimeout = clearTimeout;
+  ctx.setInterval = () => 0;      // never fires, so a loaded page lets node exit
   ctx.requestAnimationFrame = (fn) => setTimeout(fn, 0);
   ctx.Image = function Image() {};
   ctx.Blob = function Blob() {};

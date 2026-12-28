@@ -31,4 +31,5 @@ var RP = window.RP || {};
 
   // Initialize events
   RP.initEvents();
+  RP.initAutosave();
 })();

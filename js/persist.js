@@ -1,5 +1,6 @@
 /* ========================================================================
-   persist.js - Save/load project as .json files, image loading
+   persist.js - Project file contents, opening projects and images.
+   Where the file lives and when it is written: autosave.js
 
    Projects live on disk, never in the browser. localStorage briefly held
    whole projects (mat photo + routes + calibration + robot config) but
@@ -14,34 +15,56 @@ var RP = window.RP || {};
 // ======================================================================
 // SAVE / OPEN PROJECT
 // ======================================================================
-RP.saveProject = function() {
-  if (!RP.imgDataUrl) { alert('Load an image first.'); return; }
-  var name = prompt('Project name:', 'WRO Project ' + new Date().toLocaleDateString());
-  if (name === null) return;
-  if (!name) { alert('Name cannot be empty.'); return; }
-  RP.updateCodeConfigFromUI();
-  var data = {
-    version: '6.0',
-    name: name,
-    imageData: RP.imgDataUrl,
-    calibration: RP.calibration ? JSON.parse(JSON.stringify(RP.calibration)) : null,
-    // `sketch`/`construction` remain the MAT document, so a v5 reader still
-    // opens this file. Serialized by name, not from whatever is active —
-    // saving with the robot open must not write the robot in here.
-    sketch: RP._serializeDoc(RP.getDoc(RP.DOC_MAT)).sketch,
-    construction: RP._serializeDoc(RP.getDoc(RP.DOC_MAT)).construction,
-    groups: RP._serializeDoc(RP.getDoc(RP.DOC_MAT)).groups,
-    nextGroupId: RP._serializeDoc(RP.getDoc(RP.DOC_MAT)).nextGroupId,
+// Everything in a project file except the photo, which is megabytes and
+// compared separately (js/autosave.js).
+RP.projectData = function() {
+  // `sketch`/`construction` remain the MAT document, so a v5 reader still
+  // opens this file. Serialized by name, not from whatever is active —
+  // saving with the robot open must not write the robot in here.
+  var mat = RP._serializeDoc(RP.getDoc(RP.DOC_MAT));
+  return {
+    calibration: RP.calibration || null,
+    // The mat's size in project pixels. Only differs from the photo's own
+    // size once the photo has been replaced by one of another resolution.
+    imageSize: { w: RP.imgNaturalW, h: RP.imgNaturalH },
+    sketch: mat.sketch,
+    construction: mat.construction,
+    groups: mat.groups,
+    nextGroupId: mat.nextGroupId,
     robotDoc: RP.serializeRobotDoc(),
     routes: RP.serializeRoutes(),
-    robotConfig: JSON.parse(JSON.stringify(RP.robotConfig)),
-    codeConfig: JSON.parse(JSON.stringify(RP.codeConfig)),
+    robotConfig: RP.robotConfig,
+    codeConfig: RP.codeConfig,
     display: { badges: RP.display.badges, values: RP.display.values, tabs: RP.display.tabs },
     nextIds: { wp: RP.nextWpId, seg: RP.nextSegId, route: RP.nextRouteId,
                action: RP.nextActionId },
     activeRouteId: RP.activeRouteId
   };
-  var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+};
+
+// The file's full text.
+RP.projectText = function(name) {
+  var data = { version: '6.0', name: name || RP.projectName || 'WRO Project',
+               imageData: RP.imgDataUrl };
+  var rest = RP.projectData();
+  for (var k in rest) data[k] = rest[k];
+  return JSON.stringify(data, null, 2);
+};
+
+// Is there anything drawn or planned that would be missed?
+RP.projectHasContent = function() {
+  function drawn(id) { return Object.keys(RP.getDoc(id).sketch.entities).length > 0; }
+  if (drawn(RP.DOC_MAT) || drawn(RP.DOC_ROBOT)) return true;
+  if (RP.robotConfig && RP.robotConfig.startPos) return true;
+  return (RP.routes || []).some(function(r) { return (r.actions || []).length > 0; });
+};
+
+// Save for browsers that cannot write to a chosen file: download a copy.
+RP.downloadProject = function() {
+  var name = prompt('Project name:', RP.projectName || 'WRO Project ' + new Date().toLocaleDateString());
+  if (name === null) return false;
+  if (!name) { alert('Name cannot be empty.'); return false; }
+  var blob = new Blob([RP.projectText(name)], { type: 'application/json' });
   var url = URL.createObjectURL(blob);
   var a = document.createElement('a');
   a.href = url;
@@ -53,20 +76,31 @@ RP.saveProject = function() {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   }, 1500);
+  RP.markDownloaded(name);
+  return true;
 };
 
-RP.openProject = function(file) {
+// Opens a project file. With a handle (Chrome, Edge) the project goes on
+// autosaving to it. Resolves to whether it opened.
+RP.openProject = function(file, handle) {
+  return new Promise(function(resolve) {
+  function fail(msg) { alert(msg); resolve(false); }
   var reader = new FileReader();
   reader.onload = function(e) {
     try {
       var data = JSON.parse(e.target.result);
-      if (!data.imageData) { alert('Invalid file: no image data.'); return; }
+      if (!data.imageData) { fail('Invalid file: no image data.'); return; }
       var loaded = new Image();
+      loaded.onerror = function() { fail('Invalid file: its image could not be read.'); };
       loaded.onload = function() {
+        // Let go of the previous project's file BEFORE touching anything,
+        // so autosave can never write this project over that one.
+        RP.setProjectFile(null);
         RP.img = loaded;
         RP.imgDataUrl = data.imageData;
-        RP.imgNaturalW = loaded.naturalWidth || loaded.width;
-        RP.imgNaturalH = loaded.naturalHeight || loaded.height;
+        var size = data.imageSize || {};
+        RP.imgNaturalW = size.w || loaded.naturalWidth || loaded.width;
+        RP.imgNaturalH = size.h || loaded.naturalHeight || loaded.height;
         RP.calibration = data.calibration || { pixelsPerMm: RP.imgNaturalW / 2362 };
         RP.loadSketchFrom(data);
         RP.routes = data.routes || [];
@@ -106,21 +140,88 @@ RP.openProject = function(file) {
         RP.updateCodeConfigUI();
         RP.resetView();
         RP.render();
+        if (handle) RP.setProjectFile(handle, file.lastModified);
+        else RP.projectName = data.name || null;
+        RP.markSaved();
+        resolve(true);
       };
       loaded.src = data.imageData;
     } catch (err) {
-      alert('Failed to parse JSON: ' + err.message);
+      fail('Failed to parse JSON: ' + err.message);
     }
   };
+  reader.onerror = function() { fail('Could not read the file.'); };
   reader.readAsText(file);
+  });
 };
 
 // ======================================================================
 // IMAGE LOADING
 // ======================================================================
+// What opening or dropping an image does. With a project open it asks,
+// because the two things you might mean are opposites: a better photo of
+// the same mat, or a different mat altogether.
+RP.openImage = function(dataUrl) {
+  if (!RP.projectHasContent() && !RP.projectFile()) {
+    RP.loadImageFromDataUrl(dataUrl);
+    return Promise.resolve('new');
+  }
+  if (!RP.img) {                       // a robot drawn before any photo
+    return RP.replacePhoto(dataUrl).then(function() { return 'replace'; });
+  }
+  var unsaved = RP.isDirty() && !RP.projectFile();
+  return RP.openChoiceDialog({
+    title: 'Use this image for…',
+    choices: [
+      { id: 'replace', label: 'This project: replace the photo', primary: true,
+        hint: 'Keeps your drawing, routes and settings. The new photo is scaled to the same width, ' +
+              'so it lines up if both are cropped to the mat the same way.' },
+      { id: 'new', label: 'A new project', danger: unsaved,
+        hint: unsaved ? 'Your unsaved drawing, robot body and routes will be lost.'
+                      : 'Starts empty. The project you have open stays in its file.' }
+    ]
+  }).then(function(choice) {
+    if (choice === 'replace') return RP.replacePhoto(dataUrl).then(function() { return choice; });
+    if (choice !== 'new') return null;
+    if (unsaved) { RP.loadImageFromDataUrl(dataUrl); return choice; }
+    return RP.confirmLeave('Start new without saving').then(function(ok) {
+      if (!ok) return null;
+      RP.loadImageFromDataUrl(dataUrl);
+      return choice;
+    });
+  });
+};
+
+// Swap the photo under the project. Geometry is stored in photo pixels, so
+// rather than rescale every point and dimension, the new photo is drawn at
+// the old one's width (RP.imgNaturalW is the mat's size, not the file's).
+RP.replacePhoto = function(dataUrl) {
+  return new Promise(function(resolve) {
+    var loaded = new Image();
+    loaded.onerror = function() { alert('That image could not be read.'); resolve(false); };
+    loaded.onload = function() {
+      var w = loaded.naturalWidth || loaded.width, h = loaded.naturalHeight || loaded.height;
+      var first = !RP.img;
+      if (!first) RP.pushHistory('Replace photo');
+      RP.img = loaded;
+      RP.imgDataUrl = dataUrl;
+      if (RP.imgNaturalW) h = h * RP.imgNaturalW / w; else RP.imgNaturalW = w;
+      RP.imgNaturalH = h;
+      if (!RP.calibration) RP.calibration = { pixelsPerMm: RP.imgNaturalW / 2362 };
+      if (first) RP.resetView();
+      RP.render();
+      resolve(true);
+    };
+    loaded.src = dataUrl;
+  });
+};
+
+// Start a new, unsaved project on this photo.
 RP.loadImageFromDataUrl = function(dataUrl) {
   var loaded = new Image();
+  loaded.onerror = function() { alert('That image could not be read.'); };
   loaded.onload = function() {
+    RP.setProjectFile(null);           // the old project keeps its file
     RP.img = loaded;
     RP.imgDataUrl = dataUrl;
     RP.imgNaturalW = loaded.naturalWidth || loaded.width;
@@ -141,6 +242,7 @@ RP.loadImageFromDataUrl = function(dataUrl) {
     RP.updateRobotUI();
     RP.resetView();
     RP.render();
+    RP.markSaved();                    // just a photo: nothing to lose yet
   };
   loaded.src = dataUrl;
 };

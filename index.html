@@ -18,7 +18,8 @@
       <div class="menu-pop" role="menu">
         <div id="file-input-wrap" class="menu-item"><i data-icon="image"></i><span>Open image…</span><input type="file" id="file-input" accept="image/*"></div>
         <button id="btn-open-project" class="menu-item"><i data-icon="open"></i><span>Open project…</span></button>
-        <button id="btn-save-project" class="menu-item"><i data-icon="save"></i><span>Save project</span></button>
+        <button id="btn-save-project" class="menu-item" title="Ctrl+S"><i data-icon="save"></i><span>Save project</span></button>
+        <button id="btn-save-project-as" class="menu-item" title="Save to a different file (Ctrl+Shift+S)"><i data-icon="save"></i><span>Save as…</span></button>
         <div class="menu-sep"></div>
         <button id="btn-clear-all" class="menu-item danger"><i data-icon="clear"></i><span>Clear everything…</span></button>
       </div>
@@ -36,6 +37,7 @@
   </div>
 
   <div id="top-bar-right">
+    <button id="save-status" class="chip"></button>
     <span id="calib-status" class="chip"></span>
     <span id="image-info" class="tb-meta">No image</span>
     <div class="tb-group">
@@ -295,6 +297,7 @@
 <script src="js/sim/pose.js"></script>
 <script src="js/sim/collision.js"></script>
 <script src="js/persist.js"></script>
+<script src="js/autosave.js"></script>
 <script src="js/config.js"></script>
 <script src="js/ui/sketch-ui.js"></script>
 <script src="js/ui/polyline.js"></script>

@@ -536,3 +536,21 @@ input.invalid,select.invalid{border-color:var(--bad)!important;background:var(--
 #value-dialog .vd-actions{display:flex;justify-content:flex-end;gap:8px}
 [data-tab-pane="display"] .field-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0;max-width:420px}
 [data-tab-pane="display"] select{width:130px}
+
+/* ======================================================================
+   CHOICE DIALOG (js/ui/chrome.js) and the save status chip
+   ====================================================================== */
+#choice-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:500}
+#choice-dialog{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:501;width:min(420px,92vw);
+  background:#16161b;border:1px solid var(--border-strong);border-radius:18px;box-shadow:0 24px 64px rgba(0,0,0,.65);
+  padding:18px 20px 16px;display:flex;flex-direction:column;gap:10px}
+#choice-dialog h3{font-size:15px;font-weight:700;color:var(--fg)}
+#choice-dialog p{font-size:12.5px;line-height:1.5;color:var(--fg-2)}
+.cd-choice{display:flex;flex-direction:column;gap:4px;padding:11px 14px;border:1px solid var(--border-strong);border-radius:var(--r-sm);
+  background:var(--bg);color:var(--fg);text-align:left;cursor:pointer}
+.cd-choice b{font-size:13px;font-weight:600}
+.cd-choice small{font-size:11.5px;line-height:1.5;color:var(--muted)}
+.cd-choice:hover,.cd-choice:focus-visible{border-color:var(--primary);background:var(--primary-soft-2)}
+.cd-choice.danger b{color:var(--bad)}
+#choice-dialog .cd-actions{display:flex;justify-content:flex-end}
+#save-status{border:none;cursor:pointer;white-space:nowrap}
