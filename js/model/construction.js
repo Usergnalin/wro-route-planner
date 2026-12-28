@@ -84,6 +84,48 @@ RP.ensureDefaultGroup = function() {
   return g;
 };
 
+// The mat document also always has an Obstacles group: being in it is what
+// makes geometry an obstacle for the collision sweep (RP.obstacleSegments).
+// The obstacle role is kept in step with membership (RP.syncObstacleGroup),
+// so everything that reads the role - colouring, collisions - is as before,
+// and "Mark as obstacle" just moves geometry into the group. Like Default,
+// it can't be deleted. The robot document has none (nothing to hit there).
+RP.OBSTACLE_GROUP_NAME = 'Obstacles';
+
+RP.obstacleGroup = function() {
+  for (var i = 0; i < (RP.groups || []).length; i++) if (RP.groups[i].isObstacles) return RP.groups[i];
+  return null;
+};
+
+RP.ensureObstacleGroup = function() {
+  if (RP.activeDocId !== RP.DOC_MAT) return null;
+  var g = RP.obstacleGroup();
+  if (g) return g;
+  RP.ensureDefaultGroup();
+  g = { id: RP.nextGroupId++, name: RP.OBSTACLE_GROUP_NAME, visible: true, isObstacles: true };
+  RP.groups.splice(1, 0, g);                 // right after Default
+  return g;
+};
+
+// Role and membership in step: an obstacle (an older save's, or one marked
+// from the menu) moves into the group; anything in the group is one.
+RP.syncObstacleGroup = function() {
+  if (RP.activeDocId !== RP.DOC_MAT) return;
+  var og = RP.ensureObstacleGroup();
+  for (var id in RP.constructionMeta) {
+    var m = RP.constructionMeta[id];
+    if (!m) continue;
+    if (m.role === RP.OBSTACLE_ROLE && m.group !== og.id) m.group = og.id;
+    else if (m.group === og.id && (m.role == null || m.role === 'construction')) m.role = RP.OBSTACLE_ROLE;
+  }
+};
+
+// Leaving the Obstacles group stops it being one
+function leaveObstacles(meta, groupId) {
+  var og = RP.obstacleGroup();
+  if (og && meta.group === og.id && groupId !== og.id && meta.role === RP.OBSTACLE_ROLE) meta.role = 'construction';
+}
+
 // The group new geometry is drawn into. Never null once a document has
 // been touched, so drawing always has somewhere to go.
 RP.currentGroup = function() {
@@ -153,8 +195,8 @@ RP.removeGroup = function(groupId) {
   for (var i = 0; i < RP.groups.length; i++) if (RP.groups[i].id === groupId) { at = i; break; }
   if (at < 0) return false;
   // Default is the floor everything falls back to, so it cannot be the
-  // thing that disappears.
-  if (RP.groups[at].isDefault) return false;
+  // thing that disappears; Obstacles is what collisions read.
+  if (RP.groups[at].isDefault || RP.groups[at].isObstacles) return false;
   RP.groups.splice(at, 1);
   var home = RP.ensureDefaultGroup();
   for (var id in RP.constructionMeta) {
@@ -170,7 +212,9 @@ RP.removeGroup = function(groupId) {
 RP.setGeometryGroup = function(entityId, groupId) {
   var meta = RP.constructionMeta[entityId];
   if (!meta) return false;
-  meta.group = (groupId == null) ? RP.ensureDefaultGroup().id : groupId;
+  groupId = (groupId == null) ? RP.ensureDefaultGroup().id : groupId;
+  leaveObstacles(meta, groupId);
+  meta.group = groupId;
   RP.rebuildLines();
   return true;
 };
@@ -182,6 +226,7 @@ RP.setGeometryGroupMany = function(ids, groupId) {
   var n = 0;
   for (var i = 0; i < ids.length; i++) {
     if (RP.constructionMeta[ids[i]]) {
+      leaveObstacles(RP.constructionMeta[ids[i]], groupId);
       RP.constructionMeta[ids[i]].group = groupId;
       n++;
     }
@@ -289,6 +334,7 @@ RP.resetSketch = function() {
 // ---- the RP.lines view ----------------------------------------------
 RP.rebuildLines = function() {
   var sk = RP.ensureSketch();
+  RP.syncObstacleGroup();
   var ids = RP.Sketch.entityIds(sk);
   var out = [];
   var smoothsOut = [];
@@ -889,7 +935,12 @@ RP.setGeometryRole = function(entityId, role) {
       if (m && m.role === RP.DRIVE_ROLE) m.role = 'construction';
     }
   }
+  var wasObstacle = meta.role === RP.OBSTACLE_ROLE;
   meta.role = role || 'construction';
+  // An obstacle is a member of the Obstacles group (RP.syncObstacleGroup
+  // moves it in); one that stops being one goes back to Default
+  var og = RP.obstacleGroup();
+  if (wasObstacle && meta.role !== RP.OBSTACLE_ROLE && og && meta.group === og.id) meta.group = RP.ensureDefaultGroup().id;
   RP.rebuildLines();
   return true;
 };

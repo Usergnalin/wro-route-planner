@@ -185,4 +185,44 @@ var RP = window.RP || {};
       window.addEventListener('pointerup', up);
     });
   }
+
+  // ---- geometry | constraints (or code) split ---------------------------
+  // Drag the gap between the geometry panel and the one beside it. The
+  // geometry panel takes a set width; the other one has the rest.
+  var split = document.getElementById('dock-split');
+  var geo = document.getElementById('panel-geometry');
+  if (split && geo && dock) {
+    split.addEventListener('pointerdown', function(e) {
+      e.preventDefault();
+      var startX = e.clientX, startW = geo.getBoundingClientRect().width;
+      var total = dock.getBoundingClientRect().width;
+      split.classList.add('dragging');
+      function move(ev) {
+        var w = Math.max(200, Math.min(total - 220, startW + (ev.clientX - startX)));
+        geo.style.width = w + 'px';
+        geo.classList.add('sized');
+      }
+      function up() {
+        split.classList.remove('dragging');
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+      }
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
+    // Only with a panel beside it to share with; alone, it takes the width
+    RP.updateDockSplit = function() {
+      var other = ['panel-constraints', 'instr-panel'].some(function(id) {
+        var p = document.getElementById(id);
+        return p && p.style.display !== 'none';
+      });
+      split.style.display = other ? '' : 'none';
+      geo.classList.toggle('sized', other && !!geo.style.width);
+    };
+    // Double-click: back to half and half
+    split.addEventListener('dblclick', function() {
+      geo.style.width = '';
+      geo.classList.remove('sized');
+    });
+  }
 })();

@@ -188,11 +188,12 @@
   <div id="side-panels">
     <!-- ---- SKETCH MODE ---- -->
     <section class="side-panel" id="panel-geometry">
-      <div class="side-panel-header" onclick="togglePanel(this.parentElement)"><i data-icon="layers"></i><span class="sp-title">Geometry &amp; groups</span><i data-icon="chevron-down"></i></div>
+      <div class="side-panel-header" onclick="togglePanel(this.parentElement)"><i data-icon="layers"></i><span class="sp-title">Geometry</span><button id="geo-route-eye" class="pill-btn small" style="display:none"></button><i data-icon="chevron-down"></i></div>
       <div class="side-panel-body">
         <div id="layer-list"></div>
       </div>
     </section>
+    <div id="dock-split" title="Drag to resize"></div>
 
     <section class="side-panel" id="panel-constraints">
       <div class="side-panel-header" onclick="togglePanel(this.parentElement)"><i data-icon="constrain"></i><span class="sp-title">Constraints</span><i data-icon="chevron-down"></i></div>

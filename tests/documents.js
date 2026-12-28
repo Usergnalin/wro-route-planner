@@ -432,9 +432,9 @@ check('a hidden group makes its obstacles inert, like hiding them one by one', (
   const o = RP.addConstructionLine(300, 0, 300, 400);
   RP.setGeometryRole(o.line.id, RP.OBSTACLE_ROLE);
   assert(RP.obstacleSegments().length === 1, 'obstacle counts while shown');
-  const g = RP.addGroup('walls');
-  RP.setGeometryGroup(o.line.id, g.id);
-  RP.setGroupVisible(g.id, false);
+  const og = RP.obstacleGroup();
+  assert(og && RP.constructionMeta[o.line.id].group === og.id, 'an obstacle is in the Obstacles group');
+  RP.setGroupVisible(og.id, false);
   assert(RP.obstacleSegments().length === 0,
     'hidden means no presence at all — same as the per-line rule');
 });
@@ -442,6 +442,7 @@ check('a hidden group makes its obstacles inert, like hiding them one by one', (
 check('groups are per-document and do not leak', () => {
   const RP = fresh();
   RP.addGroup('mat things');
+  RP.ensureObstacleGroup();
   const matNames = RP.groups.map(g => g.name);
   RP.setActiveDoc(RP.DOC_ROBOT);
   assert(RP.groups.map(g => g.name).indexOf('mat things') < 0,
@@ -599,6 +600,34 @@ check('a dozen selected lines move in one action', () => {
   const n = RP.setGeometryGroupMany(RP.groupAssignmentTargets(ids[0]), g.id);
   assert(n === 12, 'all twelve moved, got ' + n);
   assert(RP.entitiesInGroup(g.id).length === 12, 'and they are all in the group');
+});
+
+check('Obstacles group: membership is what makes an obstacle, both ways; it can\'t be deleted', () => {
+  const RP = fresh();
+  const a = RP.addConstructionLine(0, 0, 100, 0), b = RP.addConstructionLine(0, 50, 100, 50);
+  const og = RP.ensureObstacleGroup();
+  assert(og && og.name === 'Obstacles', 'made with the mat document');
+  RP.setGeometryGroupMany([a.line.id], og.id);
+  assert(RP.constructionMeta[a.line.id].role === RP.OBSTACLE_ROLE, 'moved in: an obstacle');
+  assert(RP.obstacleSegments().length === 1, 'and collisions see it');
+  RP.setGeometryRole(b.line.id, RP.OBSTACLE_ROLE);
+  assert(RP.constructionMeta[b.line.id].group === og.id, 'marked from the menu: moved into the group');
+  const other = RP.addGroup('walls');
+  RP.setGeometryGroup(a.line.id, other.id);
+  assert(RP.constructionMeta[a.line.id].role !== RP.OBSTACLE_ROLE, 'moved out: not an obstacle');
+  RP.setGeometryRole(b.line.id, 'construction');
+  assert(RP.constructionMeta[b.line.id].group === RP.ensureDefaultGroup().id, 'cleared: back to Default');
+  assert(RP.removeGroup(og.id) === false, 'can\'t be deleted');
+  RP.setActiveDoc(RP.DOC_ROBOT);
+  assert(!RP.obstacleGroup(), 'the robot document has none');
+});
+
+check('an older save\'s obstacles land in the Obstacles group', () => {
+  const RP = fresh();
+  const a = RP.addConstructionLine(0, 0, 100, 0);
+  RP.constructionMeta[a.line.id].role = RP.OBSTACLE_ROLE;        // as saved before groups had it
+  RP.rebuildLines();
+  assert(RP.constructionMeta[a.line.id].group === RP.obstacleGroup().id, 'moved in on load');
 });
 
 if (!report()) process.exitCode = 1;

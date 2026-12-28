@@ -1006,9 +1006,16 @@ RP.updateConstraintPanel = function() {
   RP.updateConstraintList();
 };
 
+// Constraints as small tiles: the icon and a short summary (all of it on
+// hover), ✕ sliding in from the right. The selected constraint is the
+// bright tile; the constraints on the selected geometry are lit softly. A
+// selection that's new since the last build glides into view: the
+// constraint, or else the first constraint on the selected geometry.
 RP.updateConstraintList = function() {
   var list = document.getElementById('constraint-list');
   if (!list) return;
+  var box = list.parentElement;            // the panel body is what scrolls
+  var keepTop = box ? box.scrollTop : 0;
   list.innerHTML = '';
   if (RP.editMode === 'route') return;
   var sk = RP.sketch;
@@ -1020,23 +1027,25 @@ RP.updateConstraintList = function() {
     list.appendChild(empty);
     return;
   }
+  var onSelected = (RP.sketchSelection && RP.sketchSelection.length) ? RP.annotationFilter('select') : null;
+  var firstRelated = null, selTile = null;
   for (var k = 0; k < cids.length; k++) {
     (function(c) {
-      var row = document.createElement('div');
-      // Selecting here highlights the badge on the canvas, and vice versa.
-      row.className = 'layer-item' + (RP.selectedConstraintId === c.id ? ' active' : '');
+      var tile = document.createElement('div');
+      var isSel = RP.selectedConstraintId === c.id;
+      var related = !isSel && onSelected && onSelected(c.refs);
+      tile.className = 'c-tile' + (isSel ? ' active' : '') + (related ? ' related' : '');
+      tile.dataset.cid = c.id;
+      if (isSel) selTile = tile;
+      if (related && !firstRelated) firstRelated = tile;
 
-      var glyph = document.createElement('span');
-      glyph.className = 'constraint-glyph';
-      glyph.innerHTML = RP.constraintIconHTML(c.type);
-
-      var lbl = document.createElement('span');
-      lbl.className = 'layer-item-label';
-      lbl.textContent = RP.constraintSummary(c);
-      lbl.title = lbl.textContent;
+      var summary = RP.constraintSummary(c);
+      tile.title = summary;
+      tile.innerHTML = '<span class="constraint-glyph">' + RP.constraintIconHTML(c.type) + '</span>' +
+                       '<span class="c-tile-text">' + RP.escapeHtml(summary) + '</span>';
 
       var del = document.createElement('button');
-      del.className = 'layer-del-btn';
+      del.className = 'c-tile-del';
       del.innerHTML = RP.icon('close');
       del.title = 'Delete constraint';
       del.onclick = function(e) {
@@ -1045,17 +1054,26 @@ RP.updateConstraintList = function() {
         RP.deleteConstraint(c.id);
         RP.updateConstraintDetail();
       };
+      tile.appendChild(del);
 
-      row.onclick = function() {
+      // Selecting here highlights the badge on the canvas, and vice versa
+      tile.onclick = function() {
+        RP._cListShown = RP.selectedConstraintId === c.id ? null : 'c' + c.id;   // already in view
         RP.selectConstraint(RP.selectedConstraintId === c.id ? null : c.id);
       };
-
-      row.appendChild(glyph);
-      row.appendChild(lbl);
-      row.appendChild(del);
-      list.appendChild(row);
+      list.appendChild(tile);
     })(sk.constraints[cids[k]]);
   }
+
+  if (box) box.scrollTop = keepTop;
+  var target = selTile || firstRelated;
+  var key = selTile ? 'c' + RP.selectedConstraintId : (firstRelated ? 'g' + RP.sketchSelection.join(',') : null);
+  if (target && key !== RP._cListShown && box) {
+    RP.glideIntoView('clist', box, target, 'top', 6);
+  } else if (box) {
+    RP.resumeGlide('clist', box, 'top');
+  }
+  RP._cListShown = key;
 };
 
 // The value dialog: our own, not the browser's prompt(), so a value can

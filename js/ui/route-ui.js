@@ -147,6 +147,7 @@ RP.updateModeUI = function() {
   show('panel-geometry', true);
   show('panel-constraints', sketchOn);
   show('instr-panel', !sketchOn && RP.instructionsVisible !== false);
+  if (RP.updateDockSplit) RP.updateDockSplit();
   var instrBtn = document.getElementById('btn-instr-toggle');
   if (instrBtn) instrBtn.style.display = sketchOn ? 'none' : '';
   if (!sketchOn) {
