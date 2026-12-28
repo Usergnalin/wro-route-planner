@@ -1,5 +1,69 @@
 # Changes — 2026-12-28
 
+## Detect mat lines
+
+**Added:** Sketch sidebar → **Detect mat lines**. Finds the mat's printed
+lines in the photo and adds them as reference geometry (locked, see
+"Reference geometry") to snap and constrain to - no tracing the mat by hand.
+- The detector (js/vision/line-detect.js) was written by another session
+  and tested there on real mats; it is used as it was, wrapped as a factory
+  so it can run in a worker. In mm throughout: an uneven-light white level,
+  seams closed and thin artwork opened away, a skeleton split at every
+  junction (pieces that meet share one point), each piece fitted as a line
+  or arcs (curves become Curves), lines re-measured from both sides of the
+  ink, shapes with no white track beside them dropped, coloured stop bars,
+  squares and lines; plus the ink's outlines.
+- Centres go in "Mat lines", outlines in "Mat line edges" (drawn fainter);
+  each centre keeps its width and colour, and the list notes a coloured
+  square ("no line here") or a very wide bar.
+- It runs in a background worker made from its own source (so it also
+  works from a downloaded copy), falling back to the page. On the SQ3 mat:
+  56 centres and 119 edges in ~3 s; the page pauses ~0.8 s to read the
+  photo.
+- A review panel over the canvas: what was found, drawn on the mat; click a
+  piece to leave it out (or back in); "Include the lines' edges"; Add puts
+  it all in as one undo step.
+- Detecting again: a piece found again keeps its id (and moves with the
+  photo), so constraints and the route on it carry on; old pieces nothing
+  uses go; ones a constraint or the route uses stay, and you are told.
+  Replacing the photo offers to detect again.
+- No geometry tabs on mat lines (there are hundreds); their ends are small
+  grey squares, not handles.
+
+**Tests:** tests/line-detect.js (synthetic mats: a line with its width and
+edges, a T junction sharing one point, a curve as joined arcs, the worker
+factory), tests/reference.js (arcs, edges, detecting again).
+
+## Reference geometry: locked lines the solver leaves out
+
+**Why:** the mat's printed lines, found in the photo (next), are hundreds
+of lines that must never move. Pinning each end with a fix constraint adds
+2 unknowns and 2 equations per point and a badge per lock; 400 such lines
+made a solve ~370 ms.
+
+**Added**
+- **Locked points** (`e.locked` on a point entity): never unknowns
+  (RP.Sketch.buildIndex reads them as constants), so reference lines cost
+  the solve nothing and need no constraints. 400 of them: the solve has
+  only the drawn geometry's unknowns.
+- **Reference lines** (role `reference`, RP.addReferenceLines): locked
+  ends, shared where lines meet, their measured width kept, in their own
+  group "Mat lines", drawn in their own colour (Config > Appearance) with
+  small square ends instead of handles. Snap and constrain drawn geometry
+  to them as to anything else.
+- **Right-click → Convert to normal line**: the line gets its own free ends
+  where it was (same id, so routes keep driving it); constraints made to
+  the mat points stay with the mat.
+- Edge cases (tests/reference.js): a constraint between reference geometry
+  only is refused when added; dragging a reference point does nothing;
+  locked points don't join drag components, so two drawings constrained to
+  the same mat line drag separately; the obstacle check and wall align
+  ignore them; locked survives saving and undo.
+
+**Changed:** intersection snapping only pairs up lines within reach of the
+cursor (an intersection in range lies on both): 400 lines, 32 ms -> 0.2 ms
+a mouse move.
+
 ## Faster "fully constrained" check for big sketches
 
 **Why:** the rank (which labels the sketch under / fully constrained /

@@ -381,6 +381,7 @@ RP.COLOR_DEFS = [
   { group: 'Sketch', key: 'fieldWall',    label: 'Field walls',       def: '#bebecd' },
   { group: 'Sketch', key: 'obstacle',     label: 'Obstacles',         def: '#ff5a5a' },
   { group: 'Sketch', key: 'driveAxis',    label: 'Drive axis',        def: '#33e0ff' },
+  { group: 'Sketch', key: 'reference',    label: 'Mat lines (reference)', def: '#c79bff' },
   { group: 'Route',  key: 'routeForward',   label: 'Forward',      def: '#44aaff' },
   { group: 'Route',  key: 'routeReverse',   label: 'Reversing',    def: '#ff8844' },
   { group: 'Route',  key: 'routeLineTrace', label: 'Line trace',   def: '#44ff88' },
@@ -611,12 +612,19 @@ RP.computeSnap = function(ix, iy, opts) {
     considerPoint(spt.x, spt.y, spt.id);
   }
 
-  // Intersections (still a "precise" construction-line feature)
+  // Intersections (still a "precise" construction-line feature). One in
+  // snapping range lies on both lines, so both are in range themselves:
+  // pair up only the lines near the cursor, not every line with every
+  // other (hundreds of mat lines made that ~30 ms a mouse move).
+  var nearL = [];
   for (var i = 0; i < RP.lines.length; i++) {
     if (i === excludeLineIdx || RP.lines[i].visible === false) continue;
-    for (var j = i + 1; j < RP.lines.length; j++) {
-      if (j === excludeLineIdx || RP.lines[j].visible === false) continue;
-      var a = RP.lines[i], b = RP.lines[j];
+    var ln = RP.lines[i];
+    if (RP.pointToSegDistSq(ix, iy, ln.x1, ln.y1, ln.x2, ln.y2) <= threshSq) nearL.push(ln);
+  }
+  for (var ni = 0; ni < nearL.length; ni++) {
+    for (var nj = ni + 1; nj < nearL.length; nj++) {
+      var a = nearL[ni], b = nearL[nj];
       var p = RP.segIntersect(a.x1, a.y1, a.x2, a.y2, b.x1, b.y1, b.x2, b.y2);
       if (!p) continue;
       var ddx = ix - p.x, ddy = iy - p.y;

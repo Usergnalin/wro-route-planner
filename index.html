@@ -86,6 +86,7 @@
     <section class="sidebar-section" id="field-section">
       <button id="btn-field-boundary" class="sidebar-small-btn"><i data-icon="walls"></i><span>Add field walls</span></button>
       <div class="sidebar-hint">Fixed geometry that wall aligns stand off from</div>
+      <button id="btn-detect-lines" class="sidebar-small-btn" title="Find the mat's printed black lines in the photo and add them as fixed reference lines to snap and constrain to"><i data-icon="line"></i><span>Detect mat lines</span></button>
     </section>
     <!-- Constraints (sketch mode) -->
     <section class="sidebar-section" id="constraint-section" style="display:none">
@@ -296,6 +297,7 @@
   <button id="ctx-menu-hide" class="menu-item"><i data-icon="eye-off"></i><span>Hide</span></button>
   <button id="ctx-menu-group" class="menu-item"><i data-icon="folder-move"></i><span>Group…</span></button>
   <button id="ctx-menu-drive" class="menu-item"><i data-icon="drive"></i><span>Set as drive axis</span></button>
+  <button id="ctx-menu-convert" class="menu-item"><i data-icon="line"></i><span>Convert to normal line</span></button>
   <button id="ctx-menu-delete" class="menu-item danger"><i data-icon="trash"></i><span>Delete</span></button>
 </div>
 
@@ -312,6 +314,7 @@
 <script src="js/render.js"></script>
 <script src="js/routes.js"></script>
 <script src="js/model/construction.js"></script>
+<script src="js/vision/line-detect.js"></script>
 <script src="js/model/route.js"></script>
 <script src="js/model/action.js"></script>
 <script src="js/model/resolver.js"></script>
@@ -329,6 +332,7 @@
 <script src="js/ui/colors-ui.js"></script>
 <script src="js/ui/dialogs.js"></script>
 <script src="js/ui/edge-pan.js"></script>
+<script src="js/ui/line-review.js"></script>
 <script src="js/ui/route-ui.js"></script>
 <script src="js/ui/params-ui.js"></script>
 <script src="js/ui/sim-ui.js"></script>

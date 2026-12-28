@@ -334,3 +334,20 @@ Several of the above (off-by-one, dead vars, falsy-default pitfalls) would have 
 - DPR-aware canvas sizing (`resizeCanvas`) is correct.
 - Coordinate transforms (`screenToImage` / `imageToScreen`) and `zoomAt` are textbook and correct.
 - Construction line / route rendering scales line widths and font sizes by `1/scale`, so visuals stay constant across zoom — nice.
+
+---
+
+## Open (noted 2026-12-28, not yet checked)
+
+Found in a review when `main` was at `4f496e3` (moved here from the line
+detection handoff note). Check whether they are still there; fix each in
+its own commit.
+
+- **No drive to the route before a line trace / wall align first move.**
+  With the start marker away from the route and a line trace or wall align
+  as the first move, the generated code has no move from the start to the
+  route.
+- **Wall align exit heading rounded to 90 degrees** (js/model/resolver.js:
+  `Math.round(h / 90) * 90`) instead of the wall's real angle - wrong on a
+  wall that isn't axis-aligned in the photo.
+

@@ -268,6 +268,7 @@ All modules extend the shared `window.RP` namespace. `core.js` initializes the n
       after point, M switches straight / curve (tangent where they meet),
       right-click / Esc / Enter / double-click ends it, the first point
       closes it
+- [x] **Detect mat lines** — finds the mat's printed lines in the photo and adds them as fixed reference lines ("Mat lines" group) to snap and constrain to: centrelines with widths, junctions joined, gaps bridged, text and curves left out; review and leave lines out before adding; detecting again keeps the ones found again. Reference lines are left out of the solve, so hundreds cost nothing; right-click → Convert to normal line to edit one
 - [x] Mute the mat photo (saturation, contrast, brightness in Config > Appearance) so geometry stands out; **O** flips to the original
 - [x] Config dialog: **General** (robot start pose, drift, autosave), **Appearance** (badges, values, tabs, and every canvas colour as a hex code with a swatch), **Code & parameters** (Output page, then one page per movement)
 - [x] Less clutter: in Config > Appearance, **Badges** and **Values** each

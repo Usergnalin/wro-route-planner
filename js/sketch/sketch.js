@@ -144,6 +144,16 @@ RP.Sketch.addConstraint = function(sk, type, refs, value) {
     );
   }
 
+  // Between locked (reference) geometry only, nothing could ever move to
+  // satisfy it: say so now rather than as a conflict later
+  var pts = [];
+  for (var k = 0; k < entities.length; k++) {
+    pts = pts.concat(entities[k].type === 'point' ? [entities[k].id] : RP.Sketch.pointsOf(sk, entities[k].id));
+  }
+  if (pts.length && pts.every(function(p) { return sk.entities[p] && sk.entities[p].locked; })) {
+    throw new Error('Those are reference lines - nothing there can move. Convert one to a normal line first (right-click).');
+  }
+
   var c = { id: sk.nextConstraintId++, type: type, refs: refs.slice() };
   if (def.hasValue) c.value = value;
   if (def.init) def.init(c, sk, entities);
@@ -180,7 +190,10 @@ RP.Sketch.buildIndex = function(sk, fixedSet) {
   for (var i = 0; i < ids.length; i++) {
     var e = sk.entities[ids[i]];
     if (!e || e.type !== 'point') continue;
-    if (fixedSet && fixedSet[e.id]) continue;
+    // A locked point (reference geometry, e.g. mat lines found in the
+    // photo) is never an unknown: read as a constant, like a pinned one, so
+    // it costs the solve nothing and needs no fix constraint
+    if (e.locked || (fixedSet && fixedSet[e.id])) continue;
     index[e.id] = n;
     pids.push(e.id);
     n += 2;
