@@ -1,5 +1,23 @@
 # Changes — 2026-12-28
 
+## Detect mat lines finds the start area too
+
+**Added:** Detect mat lines also looks for the RoboMission start area
+(js/vision/start-area.js) - the same on every mat: a white 250 x 250 mm
+square in a ~11 mm frame, 272 mm across, only the frame's colour differing.
+It slides that frame over the photo (coarse, then fine) scoring an even
+frame colour against the white inside and what is outside, then measures
+each side's edges. On SQ3: 272.8 / 250.8 mm, within half a millimetre, in
+~0.7 s, in the same worker as the lines.
+
+It adds the outer square, the inner square and the centre cross, locked,
+in a "Start area" group; the review panel says whether one was found and
+has "Include the start area". Detecting again keeps their ids; with it
+switched off the start area there is is left alone.
+
+**Tests:** tests/start-area.js (other colours and places, 2 px/mm, a solid
+block and a mat without one, the sketch geometry).
+
 ## A progress bar for slow work
 
 **Added:** a thin green bar under the top bar (js/ui/progress.js) while
