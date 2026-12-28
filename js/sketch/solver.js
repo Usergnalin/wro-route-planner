@@ -465,7 +465,12 @@ function solveCore(sk, opts) {
     return { ok: okQ, status: sk.status, dof: sk.dof, rank: sk.rank,
              residual: resid, iterations: iter, n: n, m: m };
   }
-  return finish(resid < conflictTol, iter, resid, RP.LinAlg.rank(J, m, n));
+  // The rank on the nonzeros only from SPARSE_MIN up (the same answer):
+  // the dense one scans all of m x n, which dominates once there are
+  // hundreds of points - pinned ones especially, where there is nothing to
+  // solve and the rank was the whole cost
+  var rankOf = n >= RP.Sketch.SPARSE_MIN ? RP.LinAlg.sparseRank : RP.LinAlg.rank;
+  return finish(resid < conflictTol, iter, resid, rankOf(J, m, n));
 }
 
 // The solve everyone calls. Shapes are protected here, not only while
