@@ -82,7 +82,12 @@ RP.startAreaFactory = function() {
       var s2 = score(fx, fy, 16);
       if (s2 && s2.v > fine.v) fine = { x: fx, y: fy, v: s2.v, colour: s2.colour };
     }
-    if (!fine.colour) fine.colour = score(fine.x, fine.y, 16).colour;
+    if (!fine.colour) {
+      // the coarse pass's spot doesn't hold up on a closer look
+      var again = score(fine.x, fine.y, 16);
+      if (!again) return null;
+      fine.colour = again.colour;
+    }
 
     // Each side's edges where the colour really changes: along lines across
     // the side, the steps into and out of the frame colour
