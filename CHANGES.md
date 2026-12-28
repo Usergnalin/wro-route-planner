@@ -1,5 +1,18 @@
 # Changes — 2026-12-28
 
+## The one-file copy built and published on every push
+
+**Added**
+- **CI** (.github/workflows/release.yml): every push to main runs the tests,
+  builds dist/wro-planner.html and puts it on the repo's **latest** release
+  - one link that always gives the newest copy. A failing test publishes
+  nothing. The release is made once; afterwards only the file and notes are
+  replaced (no tag is moved or deleted).
+- **File → Download offline copy** links to it (in a downloaded copy it
+  reads "Download the latest copy", to update). Below it, the version: the
+  commit and date a copy was built from (build.js stamps RP_BUILD), "Online
+  version" on the website, "Running from source" from index.html.
+
 ## Click-click lines; edge pan while drawing
 
 **Added** (Config > General > Drawing, saved with the project)

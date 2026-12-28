@@ -14,6 +14,10 @@
    in an editor and see real code is worth more than shaving 100 KB off a
    file that already fits on a floppy disk.
 
+   CI (.github/workflows/release.yml) runs the tests and this on every
+   push to main, and puts the result on the repo's "latest" release:
+   github.com/Usergnalin/wro-route-planner/releases/latest/download/wro-planner.html
+
    The mat photograph is deliberately NOT embedded. It is 2.6 MB, it is
    only a sample, and you load your own anyway.
    ======================================================================== */
@@ -76,9 +80,18 @@ function build() {
   }
 
   const stamp = new Date().toISOString().slice(0, 10);
+  // Which commit this is, so a copy on a USB stick can say how old it is
+  // (File menu). GITHUB_SHA in CI, else git, else unknown.
+  let sha = process.env.GITHUB_SHA || '';
+  if (!sha) {
+    try { sha = require('child_process').execSync('git rev-parse HEAD', { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); }
+    catch (e) { sha = ''; }
+  }
+  const info = JSON.stringify({ sha: sha.slice(0, 7), date: stamp });
   html = html.replace(/<head>/i,
     '<head>\n<!-- Built by build.js on ' + stamp + ' from ' + inlined.length +
-    ' source files. Self-contained: open it straight from disk. -->');
+    ' source files. Self-contained: open it straight from disk. -->\n' +
+    '<script>window.RP_BUILD = ' + info + ';</script>');
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
   fs.writeFileSync(OUT, html, 'utf8');

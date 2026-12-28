@@ -47,6 +47,8 @@ This tool replaces estimation with **measured precision**: overlay a photo of th
 
 The competition venue may not have internet access, so there is nothing to fetch and nothing to install.
 
+**Use it online** at <https://usergnalin.github.io/wro-route-planner/>, or **download the one-file copy** - [wro-planner.html](https://github.com/Usergnalin/wro-route-planner/releases/latest/download/wro-planner.html) (also File → Download offline copy) - and open it from disk, no internet needed. Every push to `main` runs the tests and, if they pass, rebuilds that file onto the repo's **latest** release (`.github/workflows/release.yml`). File → the version line says which commit a copy was built from.
+
 Working on the source, open `index.html` directly — it loads its modules as plain `<script src>` tags, so no server and no build step are needed.
 
 To carry it around, run:
@@ -55,7 +57,7 @@ To carry it around, run:
 node build.js          # -> dist/wro-planner.html
 ```
 
-That folds the stylesheet and every script — the icon set included — into **one self-contained ~480 KB HTML file** with no dependencies. Copy it to a USB stick, double-click it, and it works — no install, no admin rights, nothing for a school laptop's policy to block. `build.js` itself has no dependencies either; it is plain Node.
+That folds the stylesheet and every script — the icon set included — into **one self-contained ~700 KB HTML file** with no dependencies. Copy it to a USB stick, double-click it, and it works — no install, no admin rights, nothing for a school laptop's policy to block. `build.js` itself has no dependencies either; it is plain Node.
 
 Projects are ordinary `.json` files — **File → Save Project** / **Open Project** — so they travel with you exactly as you'd expect: copy the file, copy the project. There is no in-browser project store to lose track of, and no size limit beyond what your filesystem has.
 

@@ -1,0 +1,52 @@
+# On every push to main: run the tests, build the one-file planner, and put
+# it on the "latest" release, so this link always gives the newest copy:
+#   https://github.com/Usergnalin/wro-route-planner/releases/latest/download/wro-planner.html
+# A failing test means nothing is published. The release and its tag are
+# made once; after that only the file and the notes are replaced (no tag is
+# moved or deleted).
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test
+        run: node tests/run.js
+
+      - name: Build
+        run: node build.js
+
+      - name: Publish to the "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          short="${GITHUB_SHA::7}"
+          notes="The planner in one HTML file: download it, double-click it, no install or internet needed.
+
+          Built from ${short} on $(date -u +%Y-%m-%d) - always the newest commit on main.
+          Online version: https://usergnalin.github.io/wro-route-planner/"
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest dist/wro-planner.html --clobber
+            gh release edit latest --title "Latest build (${short})" --notes "$notes"
+          else
+            gh release create latest dist/wro-planner.html --target "$GITHUB_SHA" \
+              --title "Latest build (${short})" --notes "$notes" --latest
+          fi

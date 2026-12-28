@@ -14,9 +14,9 @@ desktop.ini
 node_modules/
 package-lock.json
 
-# The portable single-file build. Reproduce it with `node build.js`.
-# Un-ignore this if you would rather the built file be downloadable
-# straight from the repo — it is 320 KB and rebuilt by the test suite.
+# The portable single-file build (~700 KB). Reproduce it with
+# `node build.js`; CI publishes it on every push to main, on the repo's
+# "latest" release (.github/workflows/release.yml), so it isn't committed.
 dist/
 
 # Export artifacts (user project files)

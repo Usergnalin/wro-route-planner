@@ -186,6 +186,19 @@ var RP = window.RP || {};
     });
   }
 
+  // ---- version (File menu) --------------------------------------------
+  // A built copy knows its commit (build.js); the online one is always the
+  // latest; the loose sources say so.
+  var ver = document.getElementById('menu-version');
+  if (ver) {
+    var b = window.RP_BUILD;
+    ver.textContent = b && b.sha ? 'Version ' + b.sha + ' · ' + b.date
+      : (b ? 'Built ' + b.date
+      : (typeof location !== 'undefined' && /^https?:/.test(location.protocol) ? 'Online version · always the latest' : 'Running from source'));
+    var dl = document.getElementById('link-download-offline');
+    if (dl && b) dl.querySelector('span').textContent = 'Download the latest copy';
+  }
+
   // ---- geometry | constraints (or code) split ---------------------------
   // Drag the gap between the geometry panel and the one beside it. The
   // geometry panel takes a set width; the other one has the rest.
