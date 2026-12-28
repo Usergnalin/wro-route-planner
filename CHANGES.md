@@ -1,5 +1,17 @@
 # Changes — 2026-12-28
 
+## Fix: route-covered lines are solid in Sketch mode
+
+**Why:** Sketch mode draws routes at 35% opacity over their (white) sketch
+lines, so a route-covered line was never a solid colour - pale, with white
+showing through, and white flecks in a reversing leg's dashes.
+
+**Changed:** in Sketch mode a line or curve a route drives is drawn in the
+route's colour, solid and outlined, its tab with it (off-path legs in an
+opaque muted blue); a selected or hovered one keeps its highlight. Route
+markers and labels still recede. Route mode is unchanged (dashes there
+still mark reversing and teleport legs).
+
 ## Autosave to the project file; replacing the photo
 
 **Why:** a refresh or a closed tab lost everything since the last save, and

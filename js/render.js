@@ -158,13 +158,15 @@ RP.render = function() {
     }
   }
   var smList = RP.smooths || [];
-  var geoQueue = [];
+  var geoQueue = [], geoDrawn = {};
   RP.lines.forEach(function(l) {
     if (l.visible === false || (inRouteMode && routeRefs[l.id])) return;
+    geoDrawn[l.id] = true;
     geoQueue.push({ rank: geoRank(l.id), draw: function() { drawLineView(l); } });
   });
   smList.forEach(function(smc) {
     if (smc.visible === false || (inRouteMode && routeRefs[smc.id])) return;
+    geoDrawn[smc.id] = true;
     geoQueue.push({ rank: geoRank(smc.id), draw: function() { drawCurveView(smc); } });
   });
   [0, 1, 2].forEach(function(rank) {
@@ -334,22 +336,37 @@ RP.render = function() {
         _segPath();
       }
 
-      ctx.strokeStyle = segColor;
-      ctx.fillStyle = segColor;
-      ctx.lineWidth = isActive ? 3 / RP.scale : 2 / RP.scale;
-      if (isTeleport) ctx.setLineDash([2 / RP.scale, 6 / RP.scale]);
-      else if (isBack) ctx.setLineDash([8 / RP.scale, 5 / RP.scale]);
-      _segPath();
-      ctx.setLineDash([]);
-
-      // The route covers its line here, so the line's tab takes the route's
-      // colour too - painted over the tab the same way it is over the line,
-      // so a see-through route colour blends alike (a selected or hovered
-      // line's tab keeps the highlight)
-      var segTab = !inRouteMode && tabFor[seg.entityId];
-      if (segTab && !geoRank(seg.entityId)) {
+      if (!inRouteMode && geoDrawn[seg.entityId]) {
+        // Sketch mode, on drawn geometry: the line itself takes the route's
+        // colour - solid, outlined, its tab with it - rather than a faded
+        // route stroke over a white line (the white showed through, and
+        // through a reversing leg's dashes). A selected or hovered line
+        // keeps its highlight.
+        if (!geoRank(seg.entityId)) {
+          ctx.save();
+          ctx.globalAlpha = 1;
+          var solid = segColor === dimColor ? (isActive ? '#3f78a8' : '#3a6688') : segColor;
+          strokeOutlined(solid, 2 / RP.scale, function() {
+            var pp = arcRenderPts;
+            ctx.beginPath();
+            if (isArc) {
+              ctx.moveTo(pp[0].x, pp[0].y);
+              for (var ppi = 1; ppi < pp.length; ppi++) ctx.lineTo(pp[ppi].x, pp[ppi].y);
+            } else {
+              ctx.moveTo(na.x, na.y);
+              ctx.lineTo(nb.x, nb.y);
+            }
+          }, tabFor[seg.entityId]);
+          ctx.restore();
+        }
+      } else {
         ctx.strokeStyle = segColor;
-        RP.strokeTab(ctx, segTab, 0);
+        ctx.fillStyle = segColor;
+        ctx.lineWidth = isActive ? 3 / RP.scale : 2 / RP.scale;
+        if (isTeleport) ctx.setLineDash([2 / RP.scale, 6 / RP.scale]);
+        else if (isBack) ctx.setLineDash([8 / RP.scale, 5 / RP.scale]);
+        _segPath();
+        ctx.setLineDash([]);
       }
 
       // Travel-direction chevron. Direction along the geometry is derived
