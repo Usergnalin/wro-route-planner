@@ -414,6 +414,78 @@ RP.rebuildLines = function() {
 // reference you want to constrain other geometry against.
 RP.POINT_ROLE = 'point';
 
+// ---- reference geometry -------------------------------------------------
+// Lines that are read, not drawn: the mat's printed lines, found in the
+// photo (js/model/line-detect.js). Their points are LOCKED - left out of
+// the solve altogether (RP.Sketch.buildIndex), so hundreds of them cost the
+// solver nothing and need no fix constraints or lock badges. They can be
+// snapped and constrained to, not dragged; "Convert to normal line" gives
+// one its own free ends to edit.
+RP.REFERENCE_ROLE = 'reference';
+RP.REFERENCE_GROUP_NAME = 'Mat lines';
+
+RP.referenceGroup = function() {
+  for (var i = 0; i < RP.groups.length; i++) if (RP.groups[i].isReference) return RP.groups[i];
+  var g = RP.addGroup(RP.REFERENCE_GROUP_NAME);
+  g.isReference = true;
+  return g;
+};
+
+// segs: [{ x1, y1, x2, y2, width? }] in project coordinates. Ends that
+// coincide (within `join` px) share one locked point, so junctions are
+// one point. Returns the new line ids. The caller pushes the undo step.
+RP.addReferenceLines = function(segs, opts) {
+  opts = opts || {};
+  var sk = RP.ensureSketch(), join = opts.join != null ? opts.join : 0.5;
+  var g = RP.referenceGroup(), made = [], pts = [];
+  function pointAt(x, y) {
+    for (var i = 0; i < pts.length; i++) if (Math.hypot(pts[i].x - x, pts[i].y - y) <= join) return pts[i];
+    var p = RP.Sketch.addPoint(sk, x, y);
+    p.locked = true;
+    pts.push(p);
+    return p;
+  }
+  segs.forEach(function(s) {
+    var a = pointAt(s.x1, s.y1), b = pointAt(s.x2, s.y2);
+    if (a === b) return;
+    var line = RP.Sketch.addLine(sk, a.id, b.id);
+    RP.constructionMeta[line.id] = { label: null, visible: true, group: g.id, role: RP.REFERENCE_ROLE,
+                                     width: s.width != null ? s.width : null };
+    made.push(line.id);
+  });
+  RP.rebuildLines();
+  return made;
+};
+
+RP.isReferenceLine = function(id) {
+  var m = RP.constructionMeta[id];
+  return !!(m && m.role === RP.REFERENCE_ROLE);
+};
+
+// A reference line made ordinary: it gets its own free ends where it is, so
+// it can be dragged and dimensioned. Constraints from other geometry stay
+// on the locked points (the mat) they were made to. Keeps its id - routes
+// driving it keep driving it. Moves to the current group.
+RP.convertReferenceLine = function(id) {
+  var sk = RP.ensureSketch(), e = sk.entities[id], m = RP.constructionMeta[id];
+  if (!e || e.type !== 'line' || !RP.isReferenceLine(id)) return false;
+  var a = sk.entities[e.p1], b = sk.entities[e.p2];
+  var na = RP.Sketch.addPoint(sk, a.x, a.y), nb = RP.Sketch.addPoint(sk, b.x, b.y);
+  e.p1 = na.id; e.p2 = nb.id;
+  // Ends no longer used by any line or constraint go
+  [a.id, b.id].forEach(function(pid) {
+    var used = RP.Sketch.entityIds(sk).some(function(oid) {
+      var o = sk.entities[oid];
+      return o && o.type !== 'point' && RP.Sketch.pointsOf(sk, oid).indexOf(pid) >= 0;
+    }) || RP.Sketch.constraintIds(sk).some(function(cid) { return sk.constraints[cid].refs.indexOf(pid) >= 0; });
+    if (!used) delete sk.entities[pid];
+  });
+  m.role = 'construction';
+  m.group = RP.currentGroup().id;
+  RP.solveSketch();
+  return true;
+};
+
 RP.addConstructionPoint = function(x, y, opts) {
   opts = opts || {};
   var sk = RP.ensureSketch();
@@ -1002,7 +1074,7 @@ RP.DRIVE_ROLE = 'drive';
 // Roles that are structural rather than something the user drew freehand,
 // so the UI can offer/deny the obstacle toggle sensibly.
 RP.isTaggableRole = function(role) {
-  return role !== RP.FIELD_ROLE && role !== RP.DRIVE_ROLE && role !== RP.POINT_ROLE;
+  return role !== RP.FIELD_ROLE && role !== RP.DRIVE_ROLE && role !== RP.POINT_ROLE && role !== RP.REFERENCE_ROLE;
 };
 
 // The robot's local frame, read out of the robot document.

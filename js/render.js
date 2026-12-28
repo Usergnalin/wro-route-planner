@@ -97,6 +97,9 @@ RP.render = function() {
     // robot's own frame.
     if (l.role === RP.OBSTACLE_ROLE && !isSel && !isHover) color = inRouteMode ? RP.colorAlpha(RP.colors.obstacle, 0.55) : RP.colors.obstacle;
     if (l.role === RP.DRIVE_ROLE && !isSel && !isHover) color = RP.colors.driveAxis;
+    // Reference lines (mat lines from the photo) are fixed, read-only: their
+    // own colour, whatever the solver says about the drawn geometry
+    if (l.role === RP.REFERENCE_ROLE && !isSel && !isHover) color = inRouteMode ? RP.colorAlpha(RP.colors.reference, 0.45) : RP.colors.reference;
     // Hover is drawn thicker than selection for the same reason the route
     // halo is: the cursor is over the list, not the geometry.
     var width = (isHover ? 4.5 : (isSel ? 3 : 2)) / RP.scale;

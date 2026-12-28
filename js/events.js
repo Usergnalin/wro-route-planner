@@ -510,6 +510,8 @@ RP.initEvents = function() {
     }
     var dBtn = document.getElementById('ctx-menu-drive');
     var role = (target.kind === 'line') ? ctxRoleOf(target.lineId) : null;
+    var cvBtn = document.getElementById('ctx-menu-convert');
+    if (cvBtn) cvBtn.style.display = (target.kind === 'line' && role === RP.REFERENCE_ROLE) ? '' : 'none';
     if (dBtn) {
       var driveOk = target.kind === 'line' && RP.activeDocId === RP.DOC_ROBOT &&
                     (role === RP.DRIVE_ROLE || RP.isTaggableRole(role));
@@ -551,6 +553,20 @@ RP.initEvents = function() {
   // it takes it back. (Obstacles are a group now - drag geometry into it, or
   // make it current and use "Add to".)
   var ctxDriveBtn    = document.getElementById('ctx-menu-drive');
+
+  // A reference (mat) line made into an ordinary, editable one
+  var ctxConvertBtn = document.getElementById('ctx-menu-convert');
+  if (ctxConvertBtn) {
+    ctxConvertBtn.addEventListener('click', function() {
+      if (ctxTarget && ctxTarget.kind === 'line' && RP.isReferenceLine(ctxTarget.lineId)) {
+        RP.pushHistory('Convert to normal line');
+        RP.convertReferenceLine(ctxTarget.lineId);
+        RP.sketchSelection = [ctxTarget.lineId];
+        RP.refreshSketchUI();
+      }
+      hideCtxMenu();
+    });
+  }
 
   function ctxRoleOf(id) {
     var m = RP.constructionMeta[id];

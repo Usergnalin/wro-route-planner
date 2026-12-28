@@ -1,5 +1,35 @@
 # Changes — 2026-12-28
 
+## Reference geometry: locked lines the solver leaves out
+
+**Why:** the mat's printed lines, found in the photo (next), are hundreds
+of lines that must never move. Pinning each end with a fix constraint adds
+2 unknowns and 2 equations per point and a badge per lock; 400 such lines
+made a solve ~370 ms.
+
+**Added**
+- **Locked points** (`e.locked` on a point entity): never unknowns
+  (RP.Sketch.buildIndex reads them as constants), so reference lines cost
+  the solve nothing and need no constraints. 400 of them: the solve has
+  only the drawn geometry's unknowns.
+- **Reference lines** (role `reference`, RP.addReferenceLines): locked
+  ends, shared where lines meet, their measured width kept, in their own
+  group "Mat lines", drawn in their own colour (Config > Appearance) with
+  small square ends instead of handles. Snap and constrain drawn geometry
+  to them as to anything else.
+- **Right-click → Convert to normal line**: the line gets its own free ends
+  where it was (same id, so routes keep driving it); constraints made to
+  the mat points stay with the mat.
+- Edge cases (tests/reference.js): a constraint between reference geometry
+  only is refused when added; dragging a reference point does nothing;
+  locked points don't join drag components, so two drawings constrained to
+  the same mat line drag separately; the obstacle check and wall align
+  ignore them; locked survives saving and undo.
+
+**Changed:** intersection snapping only pairs up lines within reach of the
+cursor (an intersection in range lies on both): 400 lines, 32 ms -> 0.2 ms
+a mouse move.
+
 ## Faster "fully constrained" check for big sketches
 
 **Why:** the rank (which labels the sketch under / fully constrained /

@@ -670,7 +670,13 @@ RP.Sketch.pointsOutsideComponent = function(sk, pointId) {
     if (!e) return [];
     return e.type === 'point' ? [ref] : RP.Sketch.pointsOf(sk, ref);
   }
-  function unionAll(pts) { for (var i = 1; i < pts.length; i++) union(pts[0], pts[i]); }
+  // Locked points are constants: two drawings constrained to the same
+  // reference line stay separate components, so dragging one leaves the
+  // other alone
+  function unionAll(pts) {
+    pts = pts.filter(function(p) { return !(sk.entities[p] && sk.entities[p].locked); });
+    for (var i = 1; i < pts.length; i++) union(pts[0], pts[i]);
+  }
   var id;
   for (id in sk.entities) {
     var e = sk.entities[id];
@@ -872,6 +878,7 @@ function slideTowards(sk, pointId, x, y, frozen, pin, curvesBefore) {
 RP.Sketch.dragPoint = function(sk, pointId, x, y, opts) {
   var e = sk.entities[pointId];
   if (!e || e.type !== 'point') return null;
+  if (e.locked) return { ok: true, status: sk.status, dof: sk.dof, rank: sk.rank, residual: sk.residual || 0, locked: true };
   // A drag of a different point, or a call with no session, starts one.
   if (!sk._drag || sk._drag.pointId !== pointId) {
     sk._drag = { pointId: pointId, lengths: lineLengths(sk),

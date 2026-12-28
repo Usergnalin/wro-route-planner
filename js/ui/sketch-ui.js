@@ -632,6 +632,14 @@ RP.drawSketchOverlay = function(ctx) {
       var p = pts[i];
       var selP = RP.isSketchSelected(p.id);
       ctx.beginPath();
+      if (p.locked && !selP) {
+        // A reference line's end: fixed, so a small grey square, not a handle
+        var hs = 2.5 / s;
+        ctx.rect(p.x - hs, p.y - hs, hs * 2, hs * 2);
+        ctx.fillStyle = 'rgba(200,200,210,0.8)';
+        ctx.fill();
+        continue;
+      }
       ctx.arc(p.x, p.y, (selP ? 5 : 3.5) / s, 0, Math.PI * 2);
       ctx.fillStyle = selP ? RP.colors.geoSelected : '#88ddff';
       ctx.fill();
