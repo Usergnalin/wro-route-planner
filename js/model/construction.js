@@ -88,7 +88,7 @@ RP.ensureDefaultGroup = function() {
 // makes geometry an obstacle for the collision sweep (RP.obstacleSegments).
 // The obstacle role is kept in step with membership (RP.syncObstacleGroup),
 // so everything that reads the role - colouring, collisions - is as before,
-// and "Mark as obstacle" just moves geometry into the group. Like Default,
+// and RP.setGeometryRole(id, OBSTACLE_ROLE) moves geometry in. Like Default,
 // it can't be deleted. The robot document has none (nothing to hit there).
 RP.OBSTACLE_GROUP_NAME = 'Obstacles';
 

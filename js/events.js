@@ -508,14 +508,8 @@ RP.initEvents = function() {
         grpBtn.disabled = (gm && gm.group === cg.id && n === 1);
       }
     }
-    var oBtn = document.getElementById('ctx-menu-obstacle');
     var dBtn = document.getElementById('ctx-menu-drive');
     var role = (target.kind === 'line') ? ctxRoleOf(target.lineId) : null;
-    var taggable = target.kind === 'line' && RP.isTaggableRole(role);
-    if (oBtn) {
-      oBtn.style.display = (taggable && RP.activeDocId === RP.DOC_MAT) ? '' : 'none';
-      RP.setLabel(oBtn, 'obstacle', role === RP.OBSTACLE_ROLE ? 'Clear obstacle' : 'Mark as obstacle');
-    }
     if (dBtn) {
       var driveOk = target.kind === 'line' && RP.activeDocId === RP.DOC_ROBOT &&
                     (role === RP.DRIVE_ROLE || RP.isTaggableRole(role));
@@ -553,9 +547,9 @@ RP.initEvents = function() {
     });
   }
 
-  // Retagging geometry. Both entries toggle rather than only set, so the
-  // same menu item that made something an obstacle takes it back.
-  var ctxObstacleBtn = document.getElementById('ctx-menu-obstacle');
+  // Retagging geometry: the drive axis toggles, so the same item that set
+  // it takes it back. (Obstacles are a group now - drag geometry into it, or
+  // make it current and use "Add to".)
   var ctxDriveBtn    = document.getElementById('ctx-menu-drive');
 
   function ctxRoleOf(id) {
@@ -574,19 +568,6 @@ RP.initEvents = function() {
         var g = RP.currentGroup();
         RP.pushHistory('Add to group');
         RP.setGeometryGroupMany(targets, g.id);
-        if (RP.updateLayerList) RP.updateLayerList();
-        RP.render();
-      }
-      hideCtxMenu();
-    });
-  }
-
-  if (ctxObstacleBtn) {
-    ctxObstacleBtn.addEventListener('click', function() {
-      if (ctxTarget && ctxTarget.kind === 'line') {
-        var isObstacle = ctxRoleOf(ctxTarget.lineId) === RP.OBSTACLE_ROLE;
-        RP.pushHistory(isObstacle ? 'Clear obstacle' : 'Mark obstacle');
-        RP.setGeometryRole(ctxTarget.lineId, isObstacle ? 'construction' : RP.OBSTACLE_ROLE);
         if (RP.updateLayerList) RP.updateLayerList();
         RP.render();
       }

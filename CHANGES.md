@@ -1,5 +1,11 @@
 # Changes — 2026-12-28
 
+## Right-click: "Mark as obstacle" removed
+
+**Why:** Obstacles is a group now, so the entry did what the group already
+does. Drag geometry into the Obstacles column, or make Obstacles current
+and right-click → Add to "Obstacles"; moving it out stops it being one.
+
 ## The one-file copy built and published on every push
 
 **Added**

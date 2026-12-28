@@ -368,8 +368,8 @@ All modules extend the shared `window.RP` namespace. `core.js` initializes the n
 - [x] Body reach ahead/behind/either side of the turning centre measured from the
       drawing and reported in Config > General — it is what the collision sweep uses
 - [x] Obstacles: the mat's **Obstacles** group (always there, like Default).
-      Whatever is in it is an obstacle — drag geometry in, or right-click →
-      Mark as obstacle. Rendered red, collected by `RP.obstacleSegments()` for
+      Whatever is in it is an obstacle — drag geometry into its column, or make
+      it the current group and right-click → Add to "Obstacles". Rendered red, collected by `RP.obstacleSegments()` for
       the simulator
 - [x] **Positional uncertainty** — set Drift (mm per mm driven) in Config > General and
       the swept body grows as the robot dead-reckons, shrinking again at each wall
