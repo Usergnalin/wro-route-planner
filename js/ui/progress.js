@@ -42,13 +42,14 @@ var RP = window.RP || {};
 
   // Where a job is, 0..1
   function valueOf(j) {
+    if (j.finished) return 1;
     var v = j.value;
     if (j.st) {
       var t = (now() - j.st.at) / Math.max(1, j.st.ms);
       var creep = j.st.from + (j.st.to - j.st.from) * 0.95 * (1 - Math.exp(-2.2 * t));
       v = Math.max(v, creep);
     }
-    return Math.min(j.finished ? 1 : 0.99, v);
+    return Math.min(0.99, v);
   }
 
   function frame() {

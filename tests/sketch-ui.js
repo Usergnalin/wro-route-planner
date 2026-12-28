@@ -598,7 +598,9 @@ check('drawing preferences: line mode and edge pan, saved with the project, unkn
 
 check('progress jobs: a stage creeps on but never past its end; set moves it on; done finishes it', () => {
   const RP = fresh();
-  const j = RP.startJob('Testing').stage(0.2, 0.6, 1);   // a 1 ms stage: already "over"
+  const j = RP.startJob('Testing').stage(0.2, 0.6, 1000);
+  try {
+  j.st.at -= 5000;                       // as if 5 s into a 1 s stage
   const v = RP._jobValue(j);
   assert(v > 0.2 && v < 0.6, 'inside its stage: ' + v);
   j.set(0.8);
@@ -608,6 +610,7 @@ check('progress jobs: a stage creeps on but never past its end; set moves it on;
   assert(RP.jobsRunning() >= 1, 'running');
   j.done();
   assert(RP._jobValue(j) === 1, 'done is 100%');
+  } finally { j.done(); }                // an open job would keep the bar's timer going
 });
 
 if (!report()) process.exitCode = 1;
