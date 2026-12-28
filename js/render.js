@@ -781,6 +781,7 @@ RP.render = function() {
   // Constraint badges and point handles, drawn last so they sit on top.
   if (RP.drawSketchOverlay) RP.drawSketchOverlay(ctx);
   if (RP.drawGeoTabs) RP.drawGeoTabs(ctx);   // the hovered tab's name
+  if (RP.drawLineReview) RP.drawLineReview(ctx);   // Detect mat lines, under review
 
   ctx.restore();
 

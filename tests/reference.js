@@ -115,4 +115,18 @@ check('locked survives saving, and an undo', () => {
   assert(RP.sketch.entities[RP.sketch.entities[r].p1].locked === true, 'after undo');
 });
 
+check('detecting again: found again keeps its id (and moves); unused old ones go; used ones stay', () => {
+  const RP = fresh(), S = RP.Sketch, sk = RP.sketch;
+  const [a, b, c] = RP.addReferenceLines([{ x1: 0, y1: 0, x2: 400, y2: 0 }, { x1: 0, y1: 200, x2: 400, y2: 200 }, { x1: 0, y1: 400, x2: 400, y2: 400 }]);
+  const d = RP.addConstructionLine(50, 220, 300, 260);
+  S.addConstraint(sk, 'point_on_line', [d.line.p1, b]);
+  RP.solveSketch();
+  // the new photo: a moved by a few px, b gone (but constrained to), c gone, one new line
+  const res = RP.replaceReferenceLines([{ x1: 3, y1: 2, x2: 403, y2: 2 }, { x1: 0, y1: 600, x2: 400, y2: 600 }]);
+  assert(res.kept === 1 && res.added === 1 && res.removed === 1 && res.inUse === 1, JSON.stringify(res));
+  assert(sk.entities[a] && sk.entities[sk.entities[a].p1].x === 3, 'a kept its id and moved');
+  assert(sk.entities[b], 'b stays: a constraint uses it');
+  assert(!sk.entities[c], 'c went');
+});
+
 if (!report()) process.exitCode = 1;

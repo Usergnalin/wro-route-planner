@@ -438,6 +438,8 @@ RP.addReferenceLines = function(segs, opts) {
   opts = opts || {};
   var sk = RP.ensureSketch(), join = opts.join != null ? opts.join : 0.5;
   var g = RP.referenceGroup(), made = [], pts = [];
+  // existing mat points too, so new lines join the ones already there
+  RP.Sketch.entityIds(sk).forEach(function(id) { var q = sk.entities[id]; if (q && q.type === 'point' && q.locked) pts.push(q); });
   function pointAt(x, y) {
     for (var i = 0; i < pts.length; i++) if (Math.hypot(pts[i].x - x, pts[i].y - y) <= join) return pts[i];
     var p = RP.Sketch.addPoint(sk, x, y);
@@ -455,6 +457,52 @@ RP.addReferenceLines = function(segs, opts) {
   });
   RP.rebuildLines();
   return made;
+};
+
+// Detecting again: segs replace the mat lines there are. A line found again
+// (both ends within `tol`) keeps its id and its points, moved to where the
+// photo now puts them, so constraints and routes on it carry on. An old
+// line not found again goes - unless a constraint or the route uses it;
+// then it stays. -> { added, kept, removed, inUse }
+RP.replaceReferenceLines = function(segs, tol) {
+  var sk = RP.ensureSketch();
+  tol = tol != null ? tol : 15 * ((RP.calibration && RP.calibration.pixelsPerMm) || 1);
+  var old = RP.Sketch.entityIds(sk).filter(function(id) { return RP.isReferenceLine(id) && sk.entities[id].type === 'line'; });
+  var used = {}, fresh = [], kept = 0;
+  segs.forEach(function(q) {
+    var best = null, bd = Infinity;
+    old.forEach(function(id) {
+      if (used[id]) return;
+      var e = sk.entities[id], a = sk.entities[e.p1], b = sk.entities[e.p2];
+      var d1 = Math.max(Math.hypot(a.x - q.x1, a.y - q.y1), Math.hypot(b.x - q.x2, b.y - q.y2));
+      var d2 = Math.max(Math.hypot(a.x - q.x2, a.y - q.y2), Math.hypot(b.x - q.x1, b.y - q.y1));
+      var d = Math.min(d1, d2);
+      if (d < tol && d < bd) { bd = d; best = { id: id, flip: d2 < d1 }; }
+    });
+    if (!best) { fresh.push(q); return; }
+    used[best.id] = true; kept++;
+    var e2 = sk.entities[best.id], pa = sk.entities[e2.p1], pb = sk.entities[e2.p2];
+    if (best.flip) { pa.x = q.x2; pa.y = q.y2; pb.x = q.x1; pb.y = q.y1; }
+    else { pa.x = q.x1; pa.y = q.y1; pb.x = q.x2; pb.y = q.y2; }
+    if (q.width != null) RP.constructionMeta[best.id].width = q.width;
+  });
+  var removed = 0, inUse = 0;
+  var routeIds = {};
+  (RP.routes || []).forEach(function(r) { (r.actions || []).forEach(function(a) { if (a.entityId != null) routeIds[a.entityId] = true; }); });
+  old.forEach(function(id) {
+    if (used[id]) return;
+    var e = sk.entities[id], refs = [id, e.p1, e.p2];
+    var constrained = RP.Sketch.constraintIds(sk).some(function(cid) {
+      return sk.constraints[cid].refs.some(function(r) { return refs.indexOf(r) >= 0; });
+    });
+    if (constrained || routeIds[id]) { inUse++; return; }
+    RP.Sketch.removeEntity(sk, id);
+    delete RP.constructionMeta[id];
+    removed++;
+  });
+  var added = RP.addReferenceLines(fresh, { join: Math.max(1, tol / 6) }).length;
+  RP.solveSketch();
+  return { added: added, kept: kept, removed: removed, inUse: inUse };
 };
 
 RP.isReferenceLine = function(id) {

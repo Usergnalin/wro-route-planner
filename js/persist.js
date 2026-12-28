@@ -225,6 +225,12 @@ RP.replacePhoto = function(dataUrl) {
       var w = loaded.naturalWidth || loaded.width, h = loaded.naturalHeight || loaded.height;
       var first = !RP.img;
       if (!first) RP.pushHistory('Replace photo');
+      // Mat lines found in the old photo may not match the new one
+      var hadMatLines = !first && RP.lines.some(function(l) { return l.role === RP.REFERENCE_ROLE; });
+      if (hadMatLines && RP.askConfirm) setTimeout(function() {
+        RP.askConfirm({ title: 'Detect the mat lines again?', text: 'The photo changed. Lines that are found again keep their place in your constraints and route; old ones that nothing uses are removed.', ok: 'Detect again' })
+          .then(function(ok) { if (ok) RP.startLineDetection(); });
+      }, 0);
       RP.img = loaded;
       RP.imgDataUrl = dataUrl;
       if (RP.imgNaturalW) h = h * RP.imgNaturalW / w; else RP.imgNaturalW = w;

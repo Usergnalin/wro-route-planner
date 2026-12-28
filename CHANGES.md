@@ -1,5 +1,31 @@
 # Changes — 2026-12-28
 
+## Detect mat lines
+
+**Added:** Sketch sidebar → **Detect mat lines**. Finds the mat's printed
+black lines in the photo and adds them as reference lines (locked, see
+below) in the "Mat lines" group, to snap and constrain to - no tracing the
+mat by hand.
+- The detector (js/model/line-detect.js) is a pure function, pixels in,
+  segments out, run on the photo itself (not the muted canvas) at up to
+  2000 px across, in stages so the page keeps drawing. One centreline per
+  thick line, with its width; ends at T / + / L junctions share one point;
+  short breaks (glare, objects on the mat) are bridged, printed gaps are
+  not; text, logos, dark coloured areas and the photo's edge are left out;
+  curves are skipped (the Curve tool draws those) rather than chopped into
+  short lines; angles are never snapped. On the SQ3 mat: 91 lines in ~1 s.
+- A review panel over the canvas: the lines found, drawn on the mat; click
+  one to leave it out (or back in); Darkness and Shortest line re-run it;
+  Add puts them in as one undo step.
+- Detecting again: a line found again keeps its id (and moves with the
+  photo), so constraints and the route on it carry on; old lines nothing
+  uses go; ones a constraint or the route uses stay, and you are told.
+  Replacing the photo offers to detect again.
+
+**Tests:** tests/line-detect.js (synthetic mats: straight and slanted
+lines, junctions, gaps, text, dark areas, the edge, curves, corners, a
+full-size grid), tests/reference.js (detecting again).
+
 ## Reference geometry: locked lines the solver leaves out
 
 **Why:** the mat's printed lines, found in the photo (next), are hundreds
