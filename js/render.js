@@ -253,20 +253,12 @@ RP.render = function() {
     var ltColor    = isActive ? '#44ff88' : '#33cc66';
     var waColor    = '#e0e0e0';
     var selColor   = '#ffd966';
-    var dimColor   = isActive ? 'rgba(68,170,255,0.28)' : 'rgba(68,136,204,0.22)';
 
-    // Compute longest path (for code generation path highlighting)
+    // The old graph's longest path: still numbers the nodes and places the
+    // hover turn annotation (it no longer dims anything)
     var longestPath = RP.computeLongestPath ? RP.computeLongestPath(r) : [];
     var pathNodeIds = {};
     for (var pi = 0; pi < longestPath.length; pi++) pathNodeIds[longestPath[pi].id] = pi;
-
-    // Build set of segment ids on longest path
-    var pathSegIds = {};
-    for (var pi2 = 0; pi2 < longestPath.length - 1; pi2++) {
-      var ps = RP.findSegBetween ? RP.findSegBetween(r, longestPath[pi2].id, longestPath[pi2 + 1].id) : null;
-      if (ps) pathSegIds[ps.id] = true;
-    }
-    var hasLongestPath = longestPath.length >= 2;
 
     ctx.setLineDash([]);
 
@@ -288,13 +280,15 @@ RP.render = function() {
       // with the derived segment view directly.
       var isSegSel = inRouteMode && r.id === RP.activeRouteId &&
                      RP.selectedMoveId === seg.id;
-      var onPath = pathSegIds[seg.id];
-      var segColor = (hasLongestPath && !onPath) ? dimColor
-        // Arcs take the same blue/orange as straights: what the colour says
-        // is which WAY the robot drives, and an arc is driven forwards or
-        // backwards exactly like a straight is. A separate arc colour meant
-        // a reversing arc looked identical to a forward one.
-        : (isTeleport ? teleColor : (isLineTrace ? ltColor : (isWallAlign ? waColor : (isBack ? revColor : baseColor))));
+      // Every visible leg is driven: the code is generated from the moves in
+      // order (js/model/resolver.js). Legs off the old graph's "longest
+      // path" used to be dimmed as if they weren't - wrongly, for a route
+      // that drives a line twice.
+      // Arcs take the same blue/orange as straights: what the colour says
+      // is which WAY the robot drives, and an arc is driven forwards or
+      // backwards exactly like a straight is. A separate arc colour meant
+      // a reversing arc looked identical to a forward one.
+      var segColor = isTeleport ? teleColor : (isLineTrace ? ltColor : (isWallAlign ? waColor : (isBack ? revColor : baseColor)));
 
       // Curve render polyline (the same shape the robot's curve() drives)
       var arcRenderPts = null;
@@ -345,8 +339,7 @@ RP.render = function() {
         if (!geoRank(seg.entityId)) {
           ctx.save();
           ctx.globalAlpha = 1;
-          var solid = segColor === dimColor ? (isActive ? '#3f78a8' : '#3a6688') : segColor;
-          strokeOutlined(solid, 2 / RP.scale, function() {
+          strokeOutlined(segColor, 2 / RP.scale, function() {
             var pp = arcRenderPts;
             ctx.beginPath();
             if (isArc) {
@@ -394,7 +387,6 @@ RP.render = function() {
         ctx.fill();
       }
 
-      if (hasLongestPath && !onPath) continue; // skip decorations for off-path segs
 
 
       if (isArc) {
@@ -487,7 +479,7 @@ RP.render = function() {
       var node = r.nodes[ni];
       var nodeIdx = pathNodeIds[node.id];
       var onLongestPath = nodeIdx !== undefined;
-      var nodeColor = (hasLongestPath && !onLongestPath) ? dimColor : baseColor;
+      var nodeColor = baseColor;
 
       if (node.isCheckpoint) {
         var cpR = 7 / RP.scale;

@@ -7,8 +7,14 @@ lines, so a route-covered line was never a solid colour - pale, with white
 showing through, and white flecks in a reversing leg's dashes.
 
 **Changed:** in Sketch mode a line or curve a route drives is drawn in the
-route's colour, solid and outlined, its tab with it (off-path legs in an
-opaque muted blue); a selected or hovered one keeps its highlight. Route
+route's colour, solid and outlined, its tab with it; a selected or hovered
+one keeps its highlight.
+
+**Also fixed:** legs and nodes off the old route graph's "longest path"
+were dimmed as if the code skipped them. It doesn't - code is generated
+from every move in order (resolver.js) - and a route that drives a line
+twice always left some real legs dimmed, in a second shade of blue. No leg
+is dimmed now: blue forward, orange reversing, as the legend says. Route
 markers and labels still recede. Route mode is unchanged (dashes there
 still mark reversing and teleport legs).
 
