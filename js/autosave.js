@@ -40,7 +40,10 @@ var RP = window.RP || {};
   RP.setAutosave = function(on) {
     RP.autosaveOn = !!on;
     var el = document.getElementById('autosave-mode');
-    if (el) el.value = RP.autosaveOn ? 'on' : 'off';
+    // Shows what actually happens. Where the browser cannot write to a file
+    // that is 'off', but the project's own setting is left alone, so passing
+    // through Firefox does not turn autosave off for Chrome.
+    if (el) el.value = RP.autosaveOn && RP.canSaveInPlace() ? 'on' : 'off';
     RP.updateSaveStatus();
   };
   RP.willAutosave = function() { return !!file && RP.autosaveOn; };
@@ -310,8 +313,9 @@ var RP = window.RP || {};
       mode.addEventListener('change', function() { RP.setAutosave(mode.value === 'on'); });
       if (!RP.canSaveInPlace()) {
         mode.disabled = true;
+        mode.value = 'off';
         document.getElementById('autosave-hint').textContent =
-          'This browser cannot write to a file you choose. Chrome and Edge can.';
+          'This browser cannot autosave to a file, so Save downloads a copy. Use Chrome or Edge to autosave.';
       }
     }
     RP.markSaved();

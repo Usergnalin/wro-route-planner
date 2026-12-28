@@ -555,3 +555,4 @@ input.invalid,select.invalid{border-color:var(--bad)!important;background:var(--
 .cd-choice.danger b{color:var(--bad)}
 #choice-dialog .cd-actions{display:flex;justify-content:flex-end}
 #save-status{border:none;cursor:pointer;white-space:nowrap}
+select:disabled{opacity:.5;cursor:not-allowed}

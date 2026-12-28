@@ -251,6 +251,15 @@ test('browsers without file access still download, and know it', async () => {
   assert(RP.saveStatus().text === 'Saved', RP.saveStatus().text);
 });
 
+test('without file access the setting shows manual, but the project keeps its own', async () => {
+  const { ctx, RP } = fresh(false);
+  const select = { value: 'on' };
+  ctx.document.getElementById = (id) => id === 'autosave-mode' ? select : null;
+  RP.setAutosave(true);
+  assert(select.value === 'off', 'should show what really happens');
+  assert(RP.projectData().autosave === true, 'the saved setting must not change');
+});
+
 (async () => {
   const warn = console.warn;
   console.warn = () => {};             // failures here are on purpose
