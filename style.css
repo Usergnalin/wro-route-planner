@@ -237,7 +237,6 @@ canvas{display:block;width:100%;height:100%}
 #panel-geometry .side-panel-body{overflow:hidden;padding:4px 8px 8px}
 #layer-list{display:flex;flex-direction:row;gap:8px;height:100%;overflow-x:auto;overflow-y:hidden;align-items:stretch;padding-bottom:2px}
 .geo-col{flex:1 0 200px;max-width:340px;display:flex;flex-direction:column;min-height:0;min-width:0;border:1px solid var(--border);border-radius:var(--r-sm)}
-.geo-col.is-routes{flex:0 0 180px}
 .geo-col.is-current{background:var(--card-3);border-color:var(--border-strong)}
 .geo-col.is-drop{outline:2px dashed var(--primary-line);outline-offset:-2px}
 .geo-col-head{display:flex;align-items:center;gap:2px;min-height:30px;padding:2px 4px 2px 8px;border-bottom:1px solid var(--border)}
@@ -259,6 +258,8 @@ canvas{display:block;width:100%;height:100%}
 #dock-split::after{content:"";position:absolute;top:50%;left:2px;width:4px;height:44px;margin-top:-22px;border-radius:4px;background:transparent;transition:background .15s}
 #dock-split:hover::after,#dock-split.dragging::after{background:var(--primary-line)}
 #panel-geometry.sized{flex:none}
+#geo-route-eye{margin-left:auto}
+#geo-route-eye.is-off{color:var(--faint)}
 .layer-group-title{display:flex;align-items:center;gap:4px;color:var(--faint);font-size:10.5px;font-weight:700;text-transform:uppercase;
   letter-spacing:.06em;padding:8px 6px 3px;margin-top:4px;border-top:1px solid var(--border)}
 .layer-group-title:first-child{border-top:none;margin-top:0;padding-top:2px}

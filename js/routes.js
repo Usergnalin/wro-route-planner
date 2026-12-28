@@ -228,8 +228,8 @@ function scrollToGeoRow(id) {
   }
 }
 
-// Geometry & groups: one column per group, side by side (the routes first,
-// a + at the end for a new group). The current group - where new geometry
+// Geometry: one column per group, side by side (a + at the end for a new
+// group; the route's eye sits in the panel header). The current group - where new geometry
 // is drawn - is the lighter column; click a column's name to make it
 // current, double-click to rename. Drag rows between columns to move them
 // (the whole selection, if the row is part of it). The Obstacles column is
@@ -271,40 +271,25 @@ RP.updateLayerList = function() {
     return eye;
   }
 
-  // ---- Routes ----
-  // Visibility, and which one is active. Per-action editing is Route
-  // mode's action list. Routes reference MAT geometry, so they are not
-  // listed in the robot document.
-  if (RP.routes.length > 0 && RP.activeDocId !== RP.DOC_ROBOT) {
-    var rc = column('routes', 'Routes', {});
-    rc.col.classList.add('is-routes');
-    rc.head.innerHTML = '<span class="geo-col-title">' + RP.icon('route') + 'Routes</span>';
-    RP.routes.forEach(function(route) {
-      var div = document.createElement('div');
-      div.className = 'layer-item' + (route.id === RP.activeRouteId ? ' active' : '');
-      var lbl = document.createElement('span');
-      lbl.className = 'layer-item-label';
-      var actCount = route.actions ? route.actions.length : 0;
-      lbl.textContent = route.name + ' (' + actCount + ' action' + (actCount === 1 ? '' : 's') + ')';
-      lbl.title = lbl.textContent;
-      lbl.onclick = function() {
-        if (RP.activeRouteId !== route.id) {
-          RP.pushHistory('Switch active route');
-          RP.activeRouteId = route.id;
-          RP.updateRouteSelect();
-          RP.render();
-          RP.updateInfoPanel();
-        }
-        RP.updateLayerList();
-      };
-      div.appendChild(lbl);
-      div.appendChild(eyeButton(route.visible, route.visible ? 'Hide' : 'Show', function() {
+  // ---- the route's eye, in the panel header ----
+  // There is one route (RP.ensureSingleRoute), so a column for it would be
+  // 180px for one switch. It hides the route in Sketch mode; it references
+  // MAT geometry, so the robot document has none.
+  var routeEye = document.getElementById('geo-route-eye');
+  var route = RP.activeDocId !== RP.DOC_ROBOT ? RP.getActiveRoute() : null;
+  if (routeEye) {
+    routeEye.style.display = route ? '' : 'none';
+    if (route) {
+      routeEye.innerHTML = RP.icon(route.visible ? 'eye' : 'eye-off') + '<span>Route</span>';
+      routeEye.classList.toggle('is-off', !route.visible);
+      routeEye.title = route.visible ? 'Hide the route' : 'Show the route';
+      routeEye.onclick = function(e) {
+        e.stopPropagation();
         RP.pushHistory(route.visible ? 'Hide route' : 'Show route');
         route.visible = !route.visible;
         RP.updateLayerList(); RP.render();
-      }));
-      rc.body.appendChild(div);
-    });
+      };
+    }
   }
 
   // ---- geometry, by group ----

@@ -7,8 +7,9 @@ group in brackets) left most of the dock's width empty behind a very long
 scrollbar, and geometry picked on the canvas was highlighted out of view.
 
 **Changed**
-- **A column per group**, side by side (routes first, **+** at the end for a
-  new group), each scrolling on its own. The current group - where new
+- **A column per group**, side by side (**+** at the end for a new group),
+  each scrolling on its own. The route (there is only ever one) is no
+  longer listed: its eye is a small **Route** toggle in the panel header. The current group - where new
   geometry goes - is the lighter column with a pencil; click a column's
   name to make it current, double-click to rename; its eye hides the group,
   its ✕ deletes it (geometry moves to Default). Each row: name and length,
@@ -26,6 +27,9 @@ scrollbar, and geometry picked on the canvas was highlighted out of view.
   the code, in Route mode) to share the width; double-click for half and
   half. Not remembered between sessions (the app keeps nothing in the
   browser).
+
+- **Fix: opening a project** now solves once and fills the constraint panel -
+  it read "No constraints yet" and the status "Empty" until the first edit.
 
 **Tests:** tests/documents.js (Obstacles group).
 

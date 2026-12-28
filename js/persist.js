@@ -145,6 +145,10 @@ RP.openProject = function(file, handle) {
         RP.updateSideRouteList();
         RP.updateRobotUI();
         RP.updateCodeConfigUI();
+        // Solve once so the status is known (it read "Empty" until the first
+        // edit), and fill the constraint panel (it read "No constraints yet")
+        if (RP.solveSketch) RP.solveSketch();
+        if (RP.refreshSketchUI) RP.refreshSketchUI();
         RP.resetView();
         RP.render();
         if (handle) RP.setProjectFile(handle, file.lastModified);
