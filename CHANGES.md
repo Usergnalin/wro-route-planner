@@ -12,11 +12,13 @@ scrollbar, and geometry picked on the canvas was highlighted out of view.
   longer listed: its eye is a small **Route** toggle in the panel header. The current group - where new
   geometry goes - is the lighter column with a pencil; click a column's
   name to make it current, double-click to rename; its eye hides the group,
-  its ✕ deletes it (geometry moves to Default). Each row: name and length,
-  eye, ✕. **Drag rows between columns** to move them (the whole selection
+  its ✕ deletes it (geometry moves to Default). Each row: the drawing tool's
+  icon (line, curve, point), its number and its length or radius; the eye
+  and ✕ slide in from the right on hover and back out after. Hidden
+  geometry sits at the bottom of its column. **Drag rows between columns** to move them (the whole selection
   when the dragged row is part of it). The panel is now called Geometry.
-- **Picking geometry on the canvas scrolls to it**: its column scrolls to
-  the row and the columns scroll to that column. Columns keep their scroll
+- **Picking geometry on the canvas scrolls to it**: its column glides to
+  the row and the columns to that column (smoothly, not a jump). Columns keep their scroll
   when the list rebuilds.
 - **Obstacles is a group**, made with the mat document like Default and,
   like Default, not deletable. Whatever is in it is an obstacle for the

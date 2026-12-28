@@ -215,16 +215,21 @@ function scrollToGeoRow(id) {
   var row = el && el.querySelector && el.querySelector('[data-geo-id="' + id + '"]');
   if (!row) return;
   var body = row.closest ? row.closest('.geo-col-body') : null;
+  // Glides there rather than jumping; a row already in view stays put
+  function glide(box, prop, to) {
+    if (box.scrollTo) { var o = { behavior: 'smooth' }; o[prop] = to; box.scrollTo(o); }
+    else box[prop === 'top' ? 'scrollTop' : 'scrollLeft'] = to;
+  }
   if (body) {
-    var rt = row.offsetTop - body.offsetTop;
-    if (rt < body.scrollTop) body.scrollTop = rt;
-    else if (rt + row.offsetHeight > body.scrollTop + body.clientHeight) body.scrollTop = rt + row.offsetHeight - body.clientHeight;
+    var rt = row.offsetTop - body.offsetTop, pad = 6;
+    if (rt < body.scrollTop) glide(body, 'top', rt - pad);
+    else if (rt + row.offsetHeight > body.scrollTop + body.clientHeight) glide(body, 'top', rt + row.offsetHeight - body.clientHeight + pad);
   }
   var col = row.closest ? row.closest('.geo-col') : null;
   if (col) {
     var cl = col.offsetLeft - el.offsetLeft;
-    if (cl < el.scrollLeft) el.scrollLeft = cl;
-    else if (cl + col.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollLeft = cl + col.offsetWidth - el.clientWidth;
+    if (cl < el.scrollLeft) glide(el, 'left', cl);
+    else if (cl + col.offsetWidth > el.scrollLeft + el.clientWidth) glide(el, 'left', cl + col.offsetWidth - el.clientWidth);
   }
 }
 
@@ -293,10 +298,12 @@ RP.updateLayerList = function() {
   }
 
   // ---- geometry, by group ----
+  // Each row is named by the tool that draws it (its icon) and its number
+  // in that kind - the same numbers as the canvas tabs' L12 / C4
   var names = {};
-  RP.lines.forEach(function(l, i) { names[l.id] = 'Line ' + (i + 1); });
-  (RP.smooths || []).forEach(function(c, i) { names[c.id] = 'Curve ' + (i + 1); });
-  RP.points.forEach(function(p, i) { names[p.id] = p.name || ('Point ' + (i + 1)); });
+  RP.lines.forEach(function(l, i) { names[l.id] = { icon: 'line', text: String(i + 1), kind: 'Line ' + (i + 1) }; });
+  (RP.smooths || []).forEach(function(c, i) { names[c.id] = { icon: 'arc', text: String(i + 1), kind: 'Curve ' + (i + 1) }; });
+  RP.points.forEach(function(p, i) { names[p.id] = { icon: 'point', text: p.name || String(i + 1), kind: p.name || ('Point ' + (i + 1)) }; });
   var views = RP.lines.concat(RP.smooths || [], RP.points);
   RP.ensureDefaultGroup();
   RP.ensureObstacleGroup();
@@ -390,7 +397,12 @@ RP.updateLayerList = function() {
       empty.textContent = grp.isObstacles ? 'Drag geometry here to make it an obstacle' : 'Empty · drag geometry here';
       gc.body.appendChild(empty);
     }
-    members.forEach(function(line) { gc.body.appendChild(geoRow(line, names[line.id] || 'Geometry')); });
+    // Hidden geometry sinks to the bottom of its column
+    var shown = members.filter(function(v) { var m = RP.constructionMeta[v.id]; return !(m && m.visible === false); });
+    var hidden = members.filter(function(v) { var m = RP.constructionMeta[v.id]; return m && m.visible === false; });
+    shown.concat(hidden).forEach(function(line) {
+      gc.body.appendChild(geoRow(line, names[line.id] || { icon: 'line', text: '?', kind: 'Geometry' }));
+    });
   });
 
   // ---- + : a new group ----
@@ -422,7 +434,8 @@ RP.updateLayerList = function() {
   RP._listShownSel = RP.selectedLineId;
 };
 
-// One geometry row: eye, name (and length), ✕ - draggable to another group
+// One geometry row: the tool's icon, its number and length; eye and ✕
+// slide in from the right on hover. Draggable to another group.
 function geoRow(line, name) {
   var div = document.createElement('div');
   div.className = 'layer-item' + (RP.selectedLineId === line.id ? ' active' : '');
@@ -461,9 +474,10 @@ function geoRow(line, name) {
 
   var lbl = document.createElement('span');
   lbl.className = 'layer-item-label';
-  lbl.textContent = name + (line.label ? '  ' + line.label : '');
+  lbl.innerHTML = RP.icon(name.icon) + '<b>' + RP.escapeHtml(name.text) + '</b>' +
+                  (line.label ? '<span class="geo-len">' + RP.escapeHtml(line.label) + '</span>' : '');
   if (line.visible === false) lbl.classList.add('is-off');
-  lbl.title = lbl.textContent;
+  lbl.title = name.kind + (line.label ? '  ' + line.label : '');
   lbl.onclick = function() {
     // One selection with the canvas: in Sketch mode this picks it there too
     var off = RP.selectedLineId === line.id;
@@ -494,8 +508,11 @@ function geoRow(line, name) {
     RP.removeConstructionLine(line.id);
   };
 
+  var tray = document.createElement('span');
+  tray.className = 'geo-row-actions';
+  tray.appendChild(eye);
+  tray.appendChild(del);
   div.appendChild(lbl);
-  div.appendChild(eye);
-  div.appendChild(del);
+  div.appendChild(tray);
   return div;
 }
