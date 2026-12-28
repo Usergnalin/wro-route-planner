@@ -1,5 +1,34 @@
 # Changes — 2026-12-28
 
+## Geometry panel: a column per group; an Obstacles group; resizable split
+
+**Why:** the one long list (routes, then groups, then every line with its
+group in brackets) left most of the dock's width empty behind a very long
+scrollbar, and geometry picked on the canvas was highlighted out of view.
+
+**Changed**
+- **A column per group**, side by side (routes first, **+** at the end for a
+  new group), each scrolling on its own. The current group - where new
+  geometry goes - is the lighter column with a pencil; click a column's
+  name to make it current, double-click to rename; its eye hides the group,
+  its ✕ deletes it (geometry moves to Default). Each row: name and length,
+  eye, ✕. **Drag rows between columns** to move them (the whole selection
+  when the dragged row is part of it). The panel is now called Geometry.
+- **Picking geometry on the canvas scrolls to it**: its column scrolls to
+  the row and the columns scroll to that column. Columns keep their scroll
+  when the list rebuilds.
+- **Obstacles is a group**, made with the mat document like Default and,
+  like Default, not deletable. Whatever is in it is an obstacle for the
+  collision check; moving something out stops it being one. "Mark as
+  obstacle" moves geometry in, "Clear obstacle" back to Default. Older
+  projects' obstacles move into it when opened.
+- **Resizable split**: drag the gap between Geometry and Constraints (or
+  the code, in Route mode) to share the width; double-click for half and
+  half. Not remembered between sessions (the app keeps nothing in the
+  browser).
+
+**Tests:** tests/documents.js (Obstacles group).
+
 ## Colours you can set; Config regrouped
 
 **Added:** Config > Appearance lists every colour the canvas uses -

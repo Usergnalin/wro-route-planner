@@ -188,10 +188,14 @@ All modules extend the shared `window.RP` namespace. `core.js` initializes the n
 - [x] Create named multi-waypoint routes
 - [x] Insert waypoints by clicking route segment midpoints
 - [x] **Named groups with a current group** — new geometry goes into whichever
-      group is current, so filing costs nothing while drawing. Click a group row
-      to draw into it (double-click to rename), **+ New group** to add one. The
-      sidebar always says *drawing into "…"*, and the current row is marked
-      with a pencil
+      group is current, so filing costs nothing while drawing. The Geometry
+      panel shows **a column per group**, side by side; the current one is the
+      lighter column, marked with a pencil. Click a column's name to draw into
+      it (double-click to rename), **+** at the end to add one, and drag rows
+      between columns to move them (the whole selection if the row is in it).
+      Picking geometry on the canvas scrolls its column to it. Drag the gap
+      between Geometry and the panel beside it to share the width
+      (double-click: half and half)
 - [x] Right-click → **Add to "…"** files geometry into the current group in one
       click. If the right-clicked line is part of a multi-selection it moves the
       whole selection, so shift-clicking a dozen lines then filing them is still
@@ -334,7 +338,7 @@ All modules extend the shared `window.RP` namespace. `core.js` initializes the n
 - [x] Click-to-open File menu; tools live once, in the left sidebar
 - [x] Status bar under the canvas (tool, snap, hover/click position, counts, solver state, scale)
 - [x] Right sidebar shows only what is selected, as cards
-- [x] Collapsible bottom panels (Geometry & groups / Constraints / Generated code) in a dock
+- [x] Collapsible bottom panels (Geometry / Constraints / Generated code) in a dock
       whose height is dragged from its top edge
 - [x] Robot & Code dialog split into Robot / Code & parameters tabs
 - [x] Snap indicator crosshair
@@ -360,8 +364,10 @@ All modules extend the shared `window.RP` namespace. `core.js` initializes the n
       with **⇄ Reverse forward direction** to swap which end is the nose
 - [x] Body reach ahead/behind/either side of the turning centre measured from the
       drawing and reported in Config > General — it is what the collision sweep uses
-- [x] Obstacles: right-click mat geometry → Mark as obstacle. Rendered red,
-      collected by `RP.obstacleSegments()` for the simulator
+- [x] Obstacles: the mat's **Obstacles** group (always there, like Default).
+      Whatever is in it is an obstacle — drag geometry in, or right-click →
+      Mark as obstacle. Rendered red, collected by `RP.obstacleSegments()` for
+      the simulator
 - [x] **Positional uncertainty** — set Drift (mm per mm driven) in Config > General and
       the swept body grows as the robot dead-reckons, shrinking again at each wall
       align (normal axis), line trace (lateral) and junction trace (both). Hits

@@ -204,262 +204,313 @@ RP.focusGeometryInList = function(id) {
   if (RP.updateGeometryDetail) RP.updateGeometryDetail();
   var panel = document.getElementById('panel-geometry');
   if (panel) panel.classList.remove('collapsed');
-  var el = document.getElementById('layer-list');
-  var row = el && el.querySelector('[data-geo-id="' + id + '"]');
-  if (row) row.scrollIntoView({ block: 'nearest' });
+  scrollToGeoRow(id);
 };
 
+// Bring a geometry row into view: its group's column scrolls to it, and the
+// row of columns scrolls to that column. Only the list scrolls, never the
+// page.
+function scrollToGeoRow(id) {
+  var el = typeof document !== 'undefined' && document.getElementById('layer-list');
+  var row = el && el.querySelector && el.querySelector('[data-geo-id="' + id + '"]');
+  if (!row) return;
+  var body = row.closest ? row.closest('.geo-col-body') : null;
+  if (body) {
+    var rt = row.offsetTop - body.offsetTop;
+    if (rt < body.scrollTop) body.scrollTop = rt;
+    else if (rt + row.offsetHeight > body.scrollTop + body.clientHeight) body.scrollTop = rt + row.offsetHeight - body.clientHeight;
+  }
+  var col = row.closest ? row.closest('.geo-col') : null;
+  if (col) {
+    var cl = col.offsetLeft - el.offsetLeft;
+    if (cl < el.scrollLeft) el.scrollLeft = cl;
+    else if (cl + col.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollLeft = cl + col.offsetWidth - el.clientWidth;
+  }
+}
+
+// Geometry & groups: one column per group, side by side (the routes first,
+// a + at the end for a new group). The current group - where new geometry
+// is drawn - is the lighter column; click a column's name to make it
+// current, double-click to rename. Drag rows between columns to move them
+// (the whole selection, if the row is part of it). The Obstacles column is
+// what the collision sweep reads.
 RP.updateLayerList = function() {
   var el = document.getElementById('layer-list');
   if (!el) return;
   // Rebuilding drops the row the cursor was over without firing its
   // mouseleave, so the preview has to be dropped with it or it sticks.
   RP.hoverGeoId = null;
+  // Keep each column's scroll across the rebuild
+  var keep = { left: el.scrollLeft || 0, cols: {} };
+  if (el.querySelectorAll) {
+    var oldBodies = el.querySelectorAll('.geo-col-body');
+    for (var ob = 0; ob < oldBodies.length; ob++) keep.cols[oldBodies[ob].getAttribute('data-col')] = oldBodies[ob].scrollTop;
+  }
   el.innerHTML = '';
 
-  // ---- Routes (listed above construction lines) ----
-  // Visibility only. Per-action editing is Route mode's action list; the
-  // segment sub-rows that used to live here edited a derived view.
-  // Routes reference MAT geometry, so they are not part of the robot
-  // document and listing them there would offer edits that cannot apply.
-  if (RP.routes.length > 0 && RP.activeDocId !== RP.DOC_ROBOT) {
-    var rh = document.createElement('div');
-    rh.className = 'layer-group-title';
-    rh.textContent = 'Routes';
-    el.appendChild(rh);
-    for (var ri = 0; ri < RP.routes.length; ri++) {
-      (function(route) {
-        // Route header row
-        var div = document.createElement('div');
-        div.className = 'layer-item' + (route.id === RP.activeRouteId ? ' active' : '');
-
-        var eye = document.createElement('button');
-        eye.className = 'layer-vis-btn';
-        RP.setEye(eye, route.visible);
-        eye.title = route.visible ? 'Hide' : 'Show';
-        eye.onclick = function(e) {
-          e.stopPropagation();
-          RP.pushHistory(route.visible ? 'Hide route' : 'Show route');
-          route.visible = !route.visible;
-          RP.updateLayerList(); RP.render();
-        };
-
-        var lbl = document.createElement('span');
-        lbl.className = 'layer-item-label';
-        var actCount = route.actions ? route.actions.length : 0;
-        lbl.textContent = route.name + ' (' + actCount + ' action' + (actCount === 1 ? '' : 's') + ')';
-        lbl.title = lbl.textContent;
-        lbl.onclick = function() {
-          if (RP.activeRouteId !== route.id) {
-            RP.pushHistory('Switch active route');
-            RP.activeRouteId = route.id;
-            RP.updateRouteSelect();
-            RP.render();
-            RP.updateInfoPanel();
-          }
-          RP.updateLayerList();
-        };
-
-        div.appendChild(eye); div.appendChild(lbl);
-        el.appendChild(div);
-
-      })(RP.routes[ri]);
-    }
+  function column(key, title, opts) {
+    var col = document.createElement('div');
+    col.className = 'geo-col' + (opts.current ? ' is-current' : '');
+    var head = document.createElement('div');
+    head.className = 'geo-col-head';
+    var body = document.createElement('div');
+    body.className = 'geo-col-body';
+    body.setAttribute('data-col', key);
+    col.appendChild(head);
+    col.appendChild(body);
+    el.appendChild(col);
+    return { col: col, head: head, body: body };
+  }
+  function eyeButton(on, title, onclick, disabled) {
+    var eye = document.createElement('button');
+    eye.className = 'layer-vis-btn';
+    RP.setEye(eye, on);
+    eye.title = title;
+    if (disabled) eye.disabled = true;
+    else eye.onclick = function(e) { e.stopPropagation(); onclick(); };
+    return eye;
   }
 
-  // ---- Construction geometry (listed below routes) ----
-  // Lines and curves are both just geometry here — the row only differs in
-  // its label, so they share one builder.
-  var geometry = RP.lines.map(function(l, i) {
-    return { view: l, name: 'Line ' + (i + 1) };
-  }).concat((RP.smooths || []).map(function(s, i) {
-    return { view: s, name: 'Curve ' + (i + 1) };
-  })).concat(RP.points.map(function(p, i) {
-    return { view: p, name: p.name || ('Point ' + (i + 1)) };
-  }));
+  // ---- Routes ----
+  // Visibility, and which one is active. Per-action editing is Route
+  // mode's action list. Routes reference MAT geometry, so they are not
+  // listed in the robot document.
+  if (RP.routes.length > 0 && RP.activeDocId !== RP.DOC_ROBOT) {
+    var rc = column('routes', 'Routes', {});
+    rc.col.classList.add('is-routes');
+    rc.head.innerHTML = '<span class="geo-col-title">' + RP.icon('route') + 'Routes</span>';
+    RP.routes.forEach(function(route) {
+      var div = document.createElement('div');
+      div.className = 'layer-item' + (route.id === RP.activeRouteId ? ' active' : '');
+      var lbl = document.createElement('span');
+      lbl.className = 'layer-item-label';
+      var actCount = route.actions ? route.actions.length : 0;
+      lbl.textContent = route.name + ' (' + actCount + ' action' + (actCount === 1 ? '' : 's') + ')';
+      lbl.title = lbl.textContent;
+      lbl.onclick = function() {
+        if (RP.activeRouteId !== route.id) {
+          RP.pushHistory('Switch active route');
+          RP.activeRouteId = route.id;
+          RP.updateRouteSelect();
+          RP.render();
+          RP.updateInfoPanel();
+        }
+        RP.updateLayerList();
+      };
+      div.appendChild(lbl);
+      div.appendChild(eyeButton(route.visible, route.visible ? 'Hide' : 'Show', function() {
+        RP.pushHistory(route.visible ? 'Hide route' : 'Show route');
+        route.visible = !route.visible;
+        RP.updateLayerList(); RP.render();
+      }));
+      rc.body.appendChild(div);
+    });
+  }
 
-  // ---- groups ----
-  // One eye per group, hiding everything inside it at once. Listed above
-  // the geometry so the switches are together rather than scattered
-  // through however many rows the group happens to contain.
+  // ---- geometry, by group ----
+  var names = {};
+  RP.lines.forEach(function(l, i) { names[l.id] = 'Line ' + (i + 1); });
+  (RP.smooths || []).forEach(function(c, i) { names[c.id] = 'Curve ' + (i + 1); });
+  RP.points.forEach(function(p, i) { names[p.id] = p.name || ('Point ' + (i + 1)); });
+  var views = RP.lines.concat(RP.smooths || [], RP.points);
   RP.ensureDefaultGroup();
-  {
-    var gh = document.createElement('div');
-    gh.className = 'layer-group-title';
-    gh.textContent = 'Groups';
-    el.appendChild(gh);
+  RP.ensureObstacleGroup();
+  var home = RP.ensureDefaultGroup();
+  var byGroup = {};
+  views.forEach(function(v) {
+    var gid = v.group != null && RP.findGroup(v.group) ? v.group : home.id;
+    (byGroup[gid] = byGroup[gid] || []).push(v);
+  });
 
-    var addRow = document.createElement('div');
-    addRow.className = 'layer-item';
-    var addBtn = document.createElement('span');
-    addBtn.className = 'layer-item-label is-link';
-    addBtn.innerHTML = RP.icon('plus') + 'New group';
-    addBtn.onclick = function() {
-      var name = prompt('New group name:', '');
-      if (name === null) return;
-      RP.pushHistory('Add group');
-      var g = RP.groupByNameOrCreate(name.trim() || ('Group ' + (RP.groups.length + 1)));
-      if (g) RP.setCurrentGroup(g.id);      // making one means you want to use it
+  RP.groups.forEach(function(grp) {
+    var members = byGroup[grp.id] || [];
+    var isCurrent = grp.id === RP.currentGroupId;
+    var gc = column('g' + grp.id, grp.name, { current: isCurrent });
+    if (grp.visible === false) gc.col.classList.add('is-off');
+
+    var title = document.createElement('span');
+    title.className = 'geo-col-title';
+    // The marker matters more than it looks: without it the classic
+    // mistake is drawing ten lines into the wrong group and only finding
+    // out when you hide it.
+    title.innerHTML = (grp.isObstacles ? RP.icon('obstacle') : (isCurrent ? RP.icon('pencil') : '')) +
+                      RP.escapeHtml(grp.name) + '<small>' + members.length + '</small>';
+    title.title = (isCurrent ? 'New geometry is drawn into this group' : 'Click to draw into this group') +
+                  ' · double-click to rename' +
+                  (grp.isObstacles ? ' · everything here is an obstacle for the collision check' : '');
+    // Setting the current group is the FREQUENT action, so it gets the
+    // plain click; renaming is rare and moves to double-click.
+    title.onclick = function() {
+      if (grp.id === RP.currentGroupId) return;
+      RP.pushHistory('Set current group');
+      RP.setCurrentGroup(grp.id);
       RP.updateLayerList(); RP.render();
       if (RP.updateDocUI) RP.updateDocUI();
     };
-    addRow.appendChild(addBtn);
-    el.appendChild(addRow);
-    for (var gi = 0; gi < RP.groups.length; gi++) {
-      (function(grp) {
-        var div = document.createElement('div');
-        div.className = 'layer-item';
-
-        var eye = document.createElement('button');
-        eye.className = 'layer-vis-btn';
-        RP.setEye(eye, grp.visible !== false);
-        eye.title = grp.visible === false ? 'Show group' : 'Hide group';
-        eye.onclick = function(e) {
-          e.stopPropagation();
-          RP.pushHistory(grp.visible === false ? 'Show group' : 'Hide group');
-          RP.setGroupVisible(grp.id, grp.visible === false);
-          RP.updateLayerList(); RP.render();
-        };
-
-        var isCurrent = grp.id === RP.currentGroupId;
-        if (isCurrent) div.className += ' active';
-
-        var lbl = document.createElement('span');
-        lbl.className = 'layer-item-label';
-        var count = RP.entitiesInGroup(grp.id).length;
-        // The marker matters more than it looks: without it the classic
-        // mistake is drawing ten lines into the wrong group and only
-        // finding out when you hide it.
-        lbl.innerHTML = (isCurrent ? RP.icon('pencil') : '') +
-                        RP.escapeHtml(grp.name + '  (' + count + ')');
-        lbl.title = isCurrent
-          ? 'New geometry is drawn into this group'
-          : 'Click to draw into this group · double-click to rename';
-        if (grp.visible === false) lbl.classList.add('is-off');
-        // Setting the current group is the FREQUENT action, so it gets the
-        // plain click; renaming is rare and moves to double-click.
-        lbl.onclick = function() {
-          if (grp.id === RP.currentGroupId) return;
-          RP.pushHistory('Set current group');
-          RP.setCurrentGroup(grp.id);
-          RP.updateLayerList(); RP.render();
-          if (RP.updateDocUI) RP.updateDocUI();
-        };
-        lbl.ondblclick = function() {
-          var name = prompt('Group name:', grp.name);
-          if (name === null) return;
-          RP.pushHistory('Rename group');
-          RP.renameGroup(grp.id, name.trim() || grp.name);
-          RP.updateLayerList();
-          if (RP.updateDocUI) RP.updateDocUI();
-        };
-
-        div.appendChild(eye); div.appendChild(lbl);
-        // Default is where everything falls back to, so it has no ✕.
-        if (!grp.isDefault) {
-          var del = document.createElement('button');
-          del.className = 'layer-del-btn';
-          del.innerHTML = RP.icon('close');
-          del.title = 'Delete the group — its geometry is kept and moves to Default';
-          del.onclick = function(e) {
-            e.stopPropagation();
-            RP.pushHistory('Delete group');
-            RP.removeGroup(grp.id);
-            RP.updateLayerList(); RP.render();
-            if (RP.updateDocUI) RP.updateDocUI();
-          };
-          div.appendChild(del);
-        }
-        el.appendChild(div);
-      })(RP.groups[gi]);
+    title.ondblclick = function() {
+      var name = prompt('Group name:', grp.name);
+      if (name === null) return;
+      RP.pushHistory('Rename group');
+      RP.renameGroup(grp.id, name.trim() || grp.name);
+      RP.updateLayerList();
+      if (RP.updateDocUI) RP.updateDocUI();
+    };
+    gc.head.appendChild(title);
+    gc.head.appendChild(eyeButton(grp.visible !== false, grp.visible === false ? 'Show group' : 'Hide group', function() {
+      RP.pushHistory(grp.visible === false ? 'Show group' : 'Hide group');
+      RP.setGroupVisible(grp.id, grp.visible === false);
+      RP.updateLayerList(); RP.render();
+    }));
+    // Default is where everything falls back to and Obstacles is what
+    // collisions read, so neither has a ✕
+    if (!grp.isDefault && !grp.isObstacles) {
+      var del = document.createElement('button');
+      del.className = 'layer-del-btn';
+      del.innerHTML = RP.icon('close');
+      del.title = 'Delete the group — its geometry is kept and moves to Default';
+      del.onclick = function(e) {
+        e.stopPropagation();
+        RP.pushHistory('Delete group');
+        RP.removeGroup(grp.id);
+        RP.updateLayerList(); RP.render();
+        if (RP.updateDocUI) RP.updateDocUI();
+      };
+      gc.head.appendChild(del);
     }
-  }
 
-  if (geometry.length > 0) {
-    var lh = document.createElement('div');
-    lh.className = 'layer-group-title';
-    lh.textContent = 'Construction Geometry';
-    el.appendChild(lh);
-    for (var li = 0; li < geometry.length; li++) {
-      (function(line, name) {
-        var div = document.createElement('div');
-        div.className = 'layer-item' + (RP.selectedLineId === line.id ? ' active' : '');
-        div.dataset.geoId = line.id;   // scroll target for RP.focusGeometryInList
+    // Drop rows here to move them into this group
+    gc.col.addEventListener('dragover', function(e) {
+      if (!RP._dragGeo) return;
+      e.preventDefault();
+      gc.col.classList.add('is-drop');
+    });
+    gc.col.addEventListener('dragleave', function(e) {
+      if (!gc.col.contains(e.relatedTarget)) gc.col.classList.remove('is-drop');
+    });
+    gc.col.addEventListener('drop', function(e) {
+      e.preventDefault();
+      gc.col.classList.remove('is-drop');
+      var ids = RP._dragGeo;
+      RP._dragGeo = null;
+      if (!ids || !ids.length) return;
+      RP.pushHistory(grp.isObstacles ? 'Mark obstacle' : 'Move to group');
+      RP.setGeometryGroupMany(ids, grp.id);
+      RP.updateLayerList(); RP.render();
+      if (RP.updateDocUI) RP.updateDocUI();
+    });
 
-        // `line.visible` is the EFFECTIVE value — the group gate is already
-        // folded in by rebuildLines. So a line hidden by its group shows a
-        // closed eye whose own flag is still true, and clicking it would
-        // set true to true and silently do nothing. Say so instead.
-        var hiddenByGroup = line.group != null && !RP.groupVisible(line.group);
-        var ownMeta = RP.constructionMeta[line.id];
-        var ownHidden = ownMeta && ownMeta.visible === false;
-
-        var eye = document.createElement('button');
-        eye.className = 'layer-vis-btn';
-        RP.setEye(eye, line.visible !== false);
-        if (hiddenByGroup) {
-          var hidingGroup = RP.findGroup(line.group);
-          eye.disabled = true;
-          eye.title = 'Hidden by the group "' +
-                      ((hidingGroup && hidingGroup.name) || 'group') +
-                      '" — show that group to get this back';
-        } else {
-          eye.title = ownHidden ? 'Show' : 'Hide';
-          eye.onclick = function(e) {
-            e.stopPropagation();
-            // RP.lines is a rebuilt view — visibility lives on the metadata.
-            RP.setConstructionVisible(line.id, !!ownHidden);
-            RP.updateLayerList(); RP.render();
-          };
-        }
-
-        var lbl = document.createElement('span');
-        lbl.className = 'layer-item-label';
-        var grpName = line.group != null ? (RP.findGroup(line.group) || {}).name : null;
-        lbl.textContent = name + (line.label ? '  ' + line.label : '') +
-                          (grpName ? '  [' + grpName + ']' : '');
-        if (line.visible === false) lbl.classList.add('is-off');
-        lbl.title = lbl.textContent;
-        lbl.onclick = function() {
-          // One selection with the canvas: in Sketch mode this picks it there too
-          var off = RP.selectedLineId === line.id;
-          if (RP.editMode !== 'route' && RP.refreshSketchUI) {
-            RP.sketchSelection = off ? [] : [line.id];
-            RP.refreshSketchUI();
-            return;
-          }
-          RP.selectedLineId = off ? null : line.id;
-          RP.updateLayerList(); RP.render();
-        };
-        // Hover previews what a click would pick. Only the canvas is
-        // re-rendered — rebuilding the list here would destroy the row the
-        // cursor is currently on and the hover would flicker off.
-        div.onmouseenter = function() { RP.hoverGeoId = line.id; RP.render(); };
-        div.onmouseleave = function() {
-          if (RP.hoverGeoId === line.id) { RP.hoverGeoId = null; RP.render(); }
-        };
-
-        var del = document.createElement('button');
-        del.className = 'layer-del-btn';
-        del.innerHTML = RP.icon('close');
-        del.title = 'Delete line';
-        del.onclick = function(e) {
-          e.stopPropagation();
-          RP.removeConstructionLine(line.id);
-        };
-
-        div.appendChild(eye);
-        div.appendChild(lbl);
-        div.appendChild(del);
-        el.appendChild(div);
-      })(geometry[li].view, geometry[li].name);
+    if (!members.length) {
+      var empty = document.createElement('div');
+      empty.className = 'geo-col-empty';
+      empty.textContent = grp.isObstacles ? 'Drag geometry here to make it an obstacle' : 'Empty · drag geometry here';
+      gc.body.appendChild(empty);
     }
-  }
+    members.forEach(function(line) { gc.body.appendChild(geoRow(line, names[line.id] || 'Geometry')); });
+  });
 
-  if (geometry.length === 0 && RP.routes.length === 0) {
-    var empty = document.createElement('div');
-    empty.className = 'sidebar-hint';
-    empty.textContent = 'No layers yet';
-    el.appendChild(empty);
+  // ---- + : a new group ----
+  var add = document.createElement('button');
+  add.className = 'geo-col-add';
+  add.innerHTML = RP.icon('plus');
+  add.title = 'New group';
+  add.onclick = function() {
+    var name = prompt('New group name:', '');
+    if (name === null) return;
+    RP.pushHistory('Add group');
+    var g = RP.groupByNameOrCreate(name.trim() || ('Group ' + (RP.groups.length + 1)));
+    if (g) RP.setCurrentGroup(g.id);      // making one means you want to use it
+    RP.updateLayerList(); RP.render();
+    if (RP.updateDocUI) RP.updateDocUI();
+    el.scrollLeft = el.scrollWidth;
+  };
+  el.appendChild(add);
+
+  // Scroll back where it was, then to a selection that's new since the last
+  // build (picked on the canvas, say) so it isn't highlighted out of view
+  el.scrollLeft = keep.left;
+  var bodies = el.querySelectorAll ? el.querySelectorAll('.geo-col-body') : [];
+  for (var nb = 0; nb < bodies.length; nb++) {
+    var k = bodies[nb].getAttribute('data-col');
+    if (keep.cols[k] != null) bodies[nb].scrollTop = keep.cols[k];
   }
+  if (RP.selectedLineId != null && RP.selectedLineId !== RP._listShownSel) scrollToGeoRow(RP.selectedLineId);
+  RP._listShownSel = RP.selectedLineId;
 };
+
+// One geometry row: eye, name (and length), ✕ - draggable to another group
+function geoRow(line, name) {
+  var div = document.createElement('div');
+  div.className = 'layer-item' + (RP.selectedLineId === line.id ? ' active' : '');
+  div.dataset.geoId = line.id;   // scroll target for RP.focusGeometryInList
+  div.draggable = true;
+  div.addEventListener('dragstart', function(e) {
+    var sel = RP.sketchSelection || [];
+    RP._dragGeo = sel.indexOf(line.id) >= 0 ? sel.filter(function(id) { return RP.constructionMeta[id]; }) : [line.id];
+    if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(line.id)); }
+  });
+  div.addEventListener('dragend', function() { RP._dragGeo = null; });
+
+  // `line.visible` is the EFFECTIVE value — the group gate is already
+  // folded in by rebuildLines. So a line hidden by its group shows a
+  // closed eye whose own flag is still true, and clicking it would set
+  // true to true and silently do nothing. Say so instead.
+  var hiddenByGroup = line.group != null && !RP.groupVisible(line.group);
+  var ownMeta = RP.constructionMeta[line.id];
+  var ownHidden = ownMeta && ownMeta.visible === false;
+
+  var eye = document.createElement('button');
+  eye.className = 'layer-vis-btn';
+  RP.setEye(eye, line.visible !== false);
+  if (hiddenByGroup) {
+    eye.disabled = true;
+    eye.title = 'Hidden with its group — show the group to get this back';
+  } else {
+    eye.title = ownHidden ? 'Show' : 'Hide';
+    eye.onclick = function(e) {
+      e.stopPropagation();
+      // RP.lines is a rebuilt view — visibility lives on the metadata.
+      RP.setConstructionVisible(line.id, !!ownHidden);
+      RP.updateLayerList(); RP.render();
+    };
+  }
+
+  var lbl = document.createElement('span');
+  lbl.className = 'layer-item-label';
+  lbl.textContent = name + (line.label ? '  ' + line.label : '');
+  if (line.visible === false) lbl.classList.add('is-off');
+  lbl.title = lbl.textContent;
+  lbl.onclick = function() {
+    // One selection with the canvas: in Sketch mode this picks it there too
+    var off = RP.selectedLineId === line.id;
+    if (RP.editMode !== 'route' && RP.refreshSketchUI) {
+      RP.sketchSelection = off ? [] : [line.id];
+      RP._listShownSel = off ? null : line.id;     // already in view: don't jump
+      RP.refreshSketchUI();
+      return;
+    }
+    RP.selectedLineId = off ? null : line.id;
+    RP._listShownSel = RP.selectedLineId;
+    RP.updateLayerList(); RP.render();
+  };
+  // Hover previews what a click would pick. Only the canvas is
+  // re-rendered — rebuilding the list here would destroy the row the
+  // cursor is currently on and the hover would flicker off.
+  div.onmouseenter = function() { RP.hoverGeoId = line.id; RP.render(); };
+  div.onmouseleave = function() {
+    if (RP.hoverGeoId === line.id) { RP.hoverGeoId = null; RP.render(); }
+  };
+
+  var del = document.createElement('button');
+  del.className = 'layer-del-btn';
+  del.innerHTML = RP.icon('close');
+  del.title = 'Delete';
+  del.onclick = function(e) {
+    e.stopPropagation();
+    RP.removeConstructionLine(line.id);
+  };
+
+  div.appendChild(lbl);
+  div.appendChild(eye);
+  div.appendChild(del);
+  return div;
+}

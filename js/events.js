@@ -880,6 +880,7 @@ RP.initEvents = function() {
       RP.dom.btnInstrToggle.classList.toggle('active', RP.instructionsVisible);
       var instrPanel = document.getElementById('instr-panel');
       if (instrPanel) instrPanel.style.display = RP.instructionsVisible ? '' : 'none';
+      if (RP.updateDockSplit) RP.updateDockSplit();
       if (RP.instructionsVisible) RP.updateInstructions();
       else if (RP.dom.codeOutput) RP.dom.codeOutput.textContent = '';
     });
