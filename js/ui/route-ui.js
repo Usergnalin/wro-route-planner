@@ -389,8 +389,8 @@ RP.addTurnHere = function() {
 RP.addCheckpointHere = function() {
   var route = RP.getActiveRoute();
   if (!route) return null;
-  RP.pushHistory('Add checkpoint');
-  var cp = RP.insertCheckpoint(route.id, RP.selectedActionId, 'checkpoint');
+  RP.pushHistory('Add trigger');
+  var cp = RP.insertCheckpoint(route.id, RP.selectedActionId, 'trigger');
   if (!cp) { RP.undoStack.pop(); return null; }
   RP.selectedActionId = cp.id;
   RP.refreshRouteUI();
@@ -719,7 +719,7 @@ RP.updateActionList = function() {
       } else {
         glyph.innerHTML = RP.icon('checkpoint');
         glyph.classList.add('tone-checkpoint');
-        lbl.textContent = act.name || 'checkpoint';
+        lbl.textContent = act.name || 'trigger';
         lbl.classList.add('is-checkpoint');
       }
       lbl.title = lbl.textContent;
@@ -800,7 +800,7 @@ RP.updateActionParams = function() {
     return RP.renderTurnParams(host, act);
   }
   if (RP.isCheckpointAction(act)) {
-    if (title) title.textContent = 'Selected Checkpoint';
+    if (title) title.textContent = 'Selected Trigger';
     return RP.renderCheckpointParams(host, act);
   }
   if (title) title.textContent = 'Selected Move';
@@ -887,12 +887,12 @@ RP.renderCheckpointParams = function(host, act) {
     '<label class="ap-row"><span>Name</span><input type="text" id="ap-c-name" ' +
     'value="' + (act.name || '') + '"></label>' +
     '<div class="sidebar-hint">Emitted where it sits in the list, using the ' +
-    'checkpoint template.</div>' +
+    'trigger template.</div>' +
     RP.paramRowsHTML(act) +
     '<div class="ap-actions">' +
     '<button id="ap-c-del" class="sidebar-small-btn danger">' + RP.icon('trash') + 'Remove</button></div>';
   elpOn('ap-c-name', 'change', function() {
-    RP.updateSelectedAction({ name: this.value || 'checkpoint' });
+    RP.updateSelectedAction({ name: this.value || 'trigger' });
   });
   RP.wireParamRows(host, act);
   elpOn('ap-c-del', 'click', function() { RP.removeSelectedAction(); });
@@ -956,7 +956,7 @@ RP.renderMoveParams = function(host, el) {
             'value="' + (el.teleportName || '') + '"></label>';
   }
   var cpAct = RP.checkpointAfterMove(route, el.id);
-  html += '<label class="ap-row"><span>Checkpoint</span><input type="text" id="ap-checkpoint" ' +
+  html += '<label class="ap-row"><span>Trigger</span><input type="text" id="ap-checkpoint" ' +
           'placeholder="none" value="' + (cpAct ? cpAct.name : '') + '"></label>';
   html += RP.paramRowsHTML(el);
   html += '<div class="ap-actions">' +

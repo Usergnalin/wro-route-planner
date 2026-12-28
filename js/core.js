@@ -183,7 +183,7 @@ RP.BUILTINS = {
   ramp:              'Curve: share of the turn in the curvature ramps (0 = an arc, 1 = all ramp)',
   reversed:          'Whether this leg is driven backwards',
   expected_distance: 'Leg length as drawn, for slowing on approach',
-  name:              'The checkpoint’s name'
+  name:              'The trigger’s name'
 };
 RP.MOVEMENTS = [
   { key: 'forward', label: 'Forward', builtins: ['distance', 'reversed'],
@@ -204,8 +204,10 @@ RP.MOVEMENTS = [
     templates: [{ key: 'template', label: 'Line trace · distance' }] },
   { key: 'linetrace_junct', label: 'Line trace · junctions', builtins: ['reversed'],
     templates: [{ key: 'template', label: 'Line trace · junctions' }] },
-  { key: 'checkpoint', label: 'Checkpoint', builtins: ['name'],
-    templates: [{ key: 'template', label: 'Checkpoint' }] }
+  // 'checkpoint' is the saved key; it's called a Trigger in the UI (it
+  // runs a custom action at that point of the route)
+  { key: 'checkpoint', label: 'Trigger', builtins: ['name'],
+    templates: [{ key: 'template', label: 'Trigger' }] }
 ];
 RP.MOVEMENT_BY_KEY = {};
 RP.MOVEMENTS.forEach(function(m) { RP.MOVEMENT_BY_KEY[m.key] = m; });

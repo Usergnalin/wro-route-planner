@@ -1,5 +1,17 @@
 # Changes — 2026-12-16
 
+## Checkpoints are now called Triggers
+
+**Why:** next to Split (which starts a new segment) "checkpoint" sounded
+like another way of dividing the route, when all it does is run a custom
+action at that point.
+
+**Changed:** the Route-mode button, the selected-action panel, the move
+panel's field, the Code & parameters page and the undo label say
+**Trigger**; a new one is named "trigger". Only the wording: saved files
+keep the `checkpoint` key, so existing projects and templates load as
+before.
+
 ## Faster solving: sparse factorisation, fewer iterations, cheaper curves
 
 **Why:** on a full mat project (RM2026Prelims: 217 points, 292

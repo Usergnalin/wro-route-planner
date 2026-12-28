@@ -254,7 +254,7 @@ RP.renderStep = function(st, len, num) {
   } else if (key === 'linetrace_junct') {
     b.reversed = RP.formatBool(!!st.reverse);
   } else if (key === 'checkpoint') {
-    b.name = st.name || 'checkpoint';
+    b.name = st.name || 'trigger';
   } else if (key === 'forward') {
     var mag = st.mm + (st.offsetMm || 0);
     b.distance = len(st.reverse ? -mag : mag);
