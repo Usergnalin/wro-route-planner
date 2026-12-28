@@ -17,7 +17,12 @@ RP.Sketch = RP.Sketch || {};
 // finding a downhill step. Each retry costs a full O(n³) factorisation and
 // damping only shrinks the step, so a step the first few cannot find, more
 // of them cannot either. See the retry loop for the full reasoning.
-RP.Sketch.MAX_LM_RETRIES = 12;
+RP.Sketch.MAX_LM_RETRIES = 16;
+// From this many free parameters up, each step solves with the sparse LDLᵀ
+// (RP.LinAlg.sparseSolve) instead of dense elimination.
+RP.Sketch.SPARSE_MIN = 80;
+RP.Sketch.LM_LAMBDA0 = 1e-12;
+RP.Sketch.LM_LAMBDA_UP = 10;
 
 // Ordered list of equation blocks: every constraint, then every entity
 // that contributes its own equations (curves), then any SOFT
@@ -306,7 +311,7 @@ function solveCore(sk, opts) {
   }
 
   var f = RP.LinAlg.normSq(r, m);
-  var lambda = 1e-6;
+  var lambda = RP.Sketch.LM_LAMBDA0;
   var iter = 0;
   var residPrev = RP.LinAlg.maxAbs(r, m);
   var ok = residPrev < tol;
@@ -315,14 +320,24 @@ function solveCore(sk, opts) {
   var rTrial = new Array(m);
   var gTrial = RP.Sketch.makeAccess(sk, idx, trial);
   var diag = new Array(n);
+  var useSparse = n >= RP.Sketch.SPARSE_MIN, sym = null;
 
   // Passes: solve; if that pushed a free range past a limit, clamp it
   // there and solve again from where it got to. At most one pass per range.
   for (var pass = 0; ; pass++) {
   for (iter = 0; iter < maxIter && !ok; iter++) {
-    var ne = RP.LinAlg.normalEquations(J, r, m, n);
-    var A = ne.A, grad = ne.g;
-    for (i = 0; i < n; i++) diag[i] = A[i][i];
+    var A = null, grad, sp = null;
+    if (useSparse) {
+      sp = RP.LinAlg.sparseNormal(J, r, m, n);
+      grad = sp.g;
+      for (i = 0; i < n; i++) diag[i] = sp.diag[i];
+      // The ordering is worked out once and kept while it still fits
+      if (!sym || !RP.LinAlg.sparseCovers(sym, sp)) sym = RP.LinAlg.cachedSymbolic(symbolicCache(sk), 'lm' + n, sp);
+    } else {
+      var ne = RP.LinAlg.normalEquations(J, r, m, n);
+      A = ne.A; grad = ne.g;
+      for (i = 0; i < n; i++) diag[i] = A[i][i];
+    }
 
     var neg = new Array(n);
     for (i = 0; i < n; i++) neg[i] = -grad[i];
@@ -363,10 +378,17 @@ function solveCore(sk, opts) {
     // factorisations instead of thirty-odd.
     var accepted = false;
     for (var retry = 0; retry < RP.Sketch.MAX_LM_RETRIES; retry++) {
-      for (i = 0; i < n; i++) {
-        A[i][i] = diag[i] + lambda * dampScale;
+      var dx = null;
+      if (sp) {
+        dx = RP.LinAlg.sparseSolve(sym, sp, lambda * dampScale, neg);
+        if (!dx) A = RP.LinAlg.sparseToDense(sp, 0);   // no safe pivot: dense, as before
       }
-      var dx = RP.LinAlg.luSolve(A, neg, n);
+      if (!dx) {
+        for (i = 0; i < n; i++) {
+          A[i][i] = diag[i] + lambda * dampScale;
+        }
+        dx = RP.LinAlg.luSolve(A, neg, n);
+      }
       if (dx) {
         var stepMax = RP.LinAlg.maxAbs(dx, n);
         for (i = 0; i < n; i++) trial[i] = params[i] + dx[i];
@@ -380,7 +402,7 @@ function solveCore(sk, opts) {
         }
         if (stepMax < stepFloor) break;   // damped into the noise; give up
       }
-      lambda *= 4;
+      lambda *= RP.Sketch.LM_LAMBDA_UP;
       if (lambda > 1e12) break;
     }
 
@@ -424,7 +446,7 @@ function solveCore(sk, opts) {
   f = RP.LinAlg.normSq(r, m);
   residPrev = RP.LinAlg.maxAbs(r, m);
   ok = residPrev < tol;
-  lambda = 1e-6;
+  lambda = RP.Sketch.LM_LAMBDA0;
   }
 
   RP.Sketch.writeBack(sk, idx, params);
@@ -663,6 +685,13 @@ RP.Sketch.pointsOutsideComponent = function(sk, pointId) {
   return out;
 };
 
+// Sparse orderings kept with the sketch between solves (not saved: a
+// non-enumerable property, so it never reaches JSON or an undo snapshot)
+function symbolicCache(sk) {
+  if (!sk._sym) Object.defineProperty(sk, '_sym', { value: {}, writable: true, enumerable: false });
+  return sk._sym;
+}
+
 // Ends the current drag session (mouseup). Harmless to call when none is
 // running.
 RP.Sketch.endDrag = function(sk) { if (sk) delete sk._drag; };
@@ -705,6 +734,10 @@ function projectDrag(sk, pointId, frozen, vx, vy, atLimits) {
   }
   var m = plan.m, r = new Array(m), J = RP.LinAlg.zeroMatrix(m, n);
   assemble(plan, g, r, J, n, sk.charLength || 100, true);
+  if (n >= RP.Sketch.SPARSE_MIN) {
+    var sd = projectDragSparse(sk, J, m, n, col, vx, vy);
+    if (sd) return sd;
+  }
   var N = n + m, A = RP.LinAlg.zeroMatrix(N, N), rhs = new Array(N);
   for (i = 0; i < N; i++) rhs[i] = 0;
   for (i = 0; i < n; i++) A[i][i] = 1e-9;
@@ -719,6 +752,92 @@ function projectDrag(sk, pointId, frozen, vx, vy, atLimits) {
   var sol = RP.LinAlg.luSolve(A, rhs, N);
   if (!sol || !isFinite(sol[col]) || !isFinite(sol[col + 1])) return null;
   return { dx: sol[col], dy: sol[col + 1] };
+}
+
+// projectDrag's system without the dense solve. Its parameter block is
+// diagonal (M: 1 + eps for the dragged point, eps for the rest), so the
+// parameters eliminate out, leaving the multipliers:
+//   (J M⁻¹ Jᵀ + δ) λ = J M⁻¹ E v,    d = M⁻¹ (E v - Jᵀ λ)
+// - positive semidefinite, and as sparse as the constraints, so the sparse
+// LDLᵀ solves it, with the dense version's δ = 1e-12. A redundant
+// constraint leaves a pivot of rounding noise: that row is dropped (zero
+// multiplier), which changes nothing as the system is consistent. Real
+// pivots can be small too (8e-14 of their row has been seen), so the cut
+// sits just above the noise (3e-15), and if the answer still breaks the
+// constraints the dense solve decides. A zero
+// row (a free range) gets a full diagonal and so a zero multiplier too.
+// δ can't be made relative to the matrix: rows on the dragged point alone
+// are ~1e9 smaller than the rest (M⁻¹), and it would swamp them. Only the dragged point's d is needed.
+// -> { dx, dy }, or null to fall back to the dense solve.
+function projectDragSparse(sk, J, m, n, col, vx, vy) {
+  var EPS = 1e-9, i, k, t;
+  var minv = function(j) { return (j === col || j === col + 1) ? 1 / (1 + EPS) : 1 / EPS; };
+  // J's rows as sparse lists, and which rows touch each parameter
+  var rows = new Array(m), byParam = new Array(n);
+  for (i = 0; i < n; i++) byParam[i] = [];
+  for (k = 0; k < m; k++) {
+    var Jk = J[k], ix = [], vs = [];
+    for (i = 0; i < n; i++) if (Jk[i] !== 0) { ix.push(i); vs.push(Jk[i]); byParam[i].push(k); }
+    rows[k] = { ix: ix, vs: vs };
+  }
+  var sp = { n: m, diag: new Float64Array(m), off: new Array(m), g: null };
+  var rhs = new Array(m), maxD = 0;
+  for (k = 0; k < m; k++) {
+    var rk = rows[k], o = new Map(), dsum = 0, b = 0;
+    for (t = 0; t < rk.ix.length; t++) {
+      var j = rk.ix[t], w = rk.vs[t] * minv(j);
+      dsum += rk.vs[t] * w;
+      if (j === col) b += w * vx;
+      if (j === col + 1) b += w * vy;
+      var others = byParam[j];
+      for (var q = 0; q < others.length; q++) {
+        var k2 = others[q];
+        if (k2 === k) continue;
+        o.set(k2, (o.get(k2) || 0) + w * J[k2][j]);
+      }
+    }
+    sp.diag[k] = dsum;
+    sp.off[k] = o;
+    rhs[k] = b;
+    if (dsum > maxD) maxD = dsum;
+  }
+  if (maxD === 0) return null;
+  for (k = 0; k < m; k++) if (!rows[k].ix.length) sp.diag[k] = maxD;
+  var sym = RP.LinAlg.cachedSymbolic(symbolicCache(sk), 'drag' + m, sp);
+  var F = RP.LinAlg.sparseFactor(sym, sp, 1e-12, 3e-15);
+  if (!F) return null;
+  // d from λ, and how far d still breaks the constraints (J d): the
+  // M⁻¹ = 1/eps scaling costs digits, so a few rounds of refinement - each
+  // only a substitution - win them back
+  var lam = RP.LinAlg.sparseSubst(sym, F, rhs), d = new Array(n), res = new Array(m);
+  function update() {
+    for (var j = 0; j < n; j++) d[j] = 0;
+    d[col] = vx; d[col + 1] = vy;
+    for (var kk = 0; kk < m; kk++) {
+      var rr = rows[kk], lk = lam[kk];
+      if (lk) for (var tt = 0; tt < rr.ix.length; tt++) d[rr.ix[tt]] -= rr.vs[tt] * lk;
+    }
+    for (j = 0; j < n; j++) d[j] *= minv(j);
+    for (kk = 0; kk < m; kk++) {
+      var rw = rows[kk], acc = 0;
+      for (tt = 0; tt < rw.ix.length; tt++) acc += rw.vs[tt] * d[rw.ix[tt]];
+      res[kk] = acc;
+    }
+  }
+  update();
+  for (var round = 0; round < 3; round++) {
+    var corr = RP.LinAlg.sparseSubst(sym, F, res);
+    for (k = 0; k < m; k++) lam[k] += corr[k];
+    update();
+  }
+  // Still breaking the constraints: a row dropped as redundant wasn't (see
+  // sparseFactor) - the dense solve decides instead
+  var jc = 0;
+  for (k = 0; k < m; k++) jc = Math.max(jc, Math.abs(J[k][col]), Math.abs(J[k][col + 1]));
+  if (RP.LinAlg.maxAbs(res, m) > 1e-6 * jc * Math.hypot(vx, vy) + 1e-12) return null;
+  var dx = d[col], dy = d[col + 1];
+  if (!isFinite(dx) || !isFinite(dy)) return null;
+  return { dx: dx, dy: dy };
 }
 
 // Slide the dragged point as far towards (x, y) as the sketch lets it:

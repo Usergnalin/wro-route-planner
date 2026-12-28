@@ -1,10 +1,11 @@
 /* ========================================================================
-   linalg.js - Minimal dense linear algebra for the constraint solver.
+   linalg.js - Minimal linear algebra for the constraint solver.
 
-   Deliberately not a library. The solver needs exactly three things:
-   a dense n×n solve, a numerical rank, and the normal equations JᵀJ / Jᵀr.
-   Systems here are small (a busy sketch is ~120 parameters), so dense
-   Gaussian elimination is the right tool.
+   Deliberately not a library. The solver needs: an n×n solve, a numerical
+   rank, and the normal equations JᵀJ / Jᵀr. Small sketches use the dense
+   versions; a mat-sized one (hundreds of parameters) solves with the
+   sparse LDLᵀ at the end of this file, keeping the dense solve as its
+   fallback.
    ======================================================================== */
 var RP = window.RP || {};
 
@@ -139,4 +140,188 @@ RP.LinAlg.zeroMatrix = function(m, n) {
     M[i] = row;
   }
   return M;
+};
+
+// ======================================================================
+// SPARSE NORMAL EQUATIONS + CHOLESKY (LDLᵀ)
+// ======================================================================
+// A mat-sized sketch runs to 400+ parameters, where the dense solve above
+// is O(n³) per step - most of the time between pressing a constraint and
+// seeing it move. Yet each constraint touches a handful of coordinates, so
+// JᵀJ is nearly all zeros, and with the solver's damping added it is
+// positive definite: a sparse LDLᵀ factorisation solves it in a fraction
+// of the time.
+//
+//   sp  = sparseNormal(J, r, m, n)    JᵀJ and Jᵀr from the (dense) Jacobian
+//   sym = sparseSymbolic(sp, n)       ordering + fill pattern; reusable while
+//                                     covers(sym, sp) holds
+//   x   = sparseSolve(sym, sp, shift, b)   (JᵀJ + shift·I) x = b, or null
+//
+// The constraints still write a dense J (cheap: it's only filled, never
+// factorised); the nonzeros are read out of it here.
+
+RP.LinAlg.sparseNormal = function(J, r, m, n) {
+  var diag = new Float64Array(n), g = new Float64Array(n);
+  var off = new Array(n);               // off[i]: Map j -> (JᵀJ)ij, j != i, both halves
+  var i, k, a, b;
+  for (i = 0; i < n; i++) off[i] = new Map();
+  var idx = new Int32Array(n), val = new Float64Array(n);
+  for (k = 0; k < m; k++) {
+    var Jk = J[k], rk = r[k], cnt = 0;
+    for (i = 0; i < n; i++) {
+      var v = Jk[i];
+      if (v !== 0) { idx[cnt] = i; val[cnt] = v; cnt++; }
+    }
+    for (a = 0; a < cnt; a++) {
+      var ia = idx[a], va = val[a];
+      g[ia] += va * rk;
+      diag[ia] += va * va;
+      var oa = off[ia];
+      for (b = 0; b < cnt; b++) {
+        if (b === a) continue;
+        var ib = idx[b];
+        oa.set(ib, (oa.get(ib) || 0) + va * val[b]);
+      }
+    }
+  }
+  return { diag: diag, off: off, g: g, n: n };
+};
+
+// Minimum-degree ordering, and the pattern of L it leads to (fill
+// included), found by playing the elimination out on the graph of JᵀJ.
+RP.LinAlg.sparseSymbolic = function(sp, n) {
+  var adj = new Array(n), i;
+  for (i = 0; i < n; i++) adj[i] = new Set(sp.off[i].keys());
+  var done = new Uint8Array(n), order = new Int32Array(n), nbrs = new Array(n);
+  for (var k = 0; k < n; k++) {
+    var best = -1, bestDeg = Infinity;
+    for (i = 0; i < n; i++) {
+      if (!done[i] && adj[i].size < bestDeg) { bestDeg = adj[i].size; best = i; }
+    }
+    var v = best, list = Array.from(adj[v]);
+    order[k] = v;
+    done[v] = 1;
+    nbrs[v] = list;
+    // Eliminating v joins all its neighbours to each other (the fill)
+    for (var p = 0; p < list.length; p++) {
+      var s = adj[list[p]];
+      s.delete(v);
+      for (var q = 0; q < list.length; q++) if (q !== p) s.add(list[q]);
+    }
+    adj[v] = null;
+  }
+  var pos = new Int32Array(n);
+  for (k = 0; k < n; k++) pos[order[k]] = k;
+  // Column k of L: the positions (all after k) its node was joined to
+  var cols = new Array(n), slot = new Array(n);
+  for (k = 0; k < n; k++) {
+    var c = nbrs[order[k]].map(function(x) { return pos[x]; }).sort(function(x, y) { return x - y; });
+    cols[k] = Int32Array.from(c);
+    var sl = new Map();
+    for (var t = 0; t < c.length; t++) sl.set(c[t], t);
+    slot[k] = sl;
+  }
+  return { n: n, order: order, pos: pos, cols: cols, slot: slot };
+};
+
+// Does sym's pattern hold every nonzero of sp? (A Jacobian entry can be
+// exactly zero on one step and not the next.)
+RP.LinAlg.sparseCovers = function(sym, sp) {
+  for (var i = 0; i < sp.n; i++) {
+    var pi = sym.pos[i];
+    var it = sp.off[i].keys();
+    for (var e = it.next(); !e.done; e = it.next()) {
+      var pj = sym.pos[e.value];
+      if (pj > pi && !sym.slot[pi].has(pj)) return false;
+    }
+  }
+  return true;
+};
+
+// Factorise JᵀJ + shift·I as L D Lᵀ in sym's order. null when a pivot isn't
+// safely positive (the caller falls back to the dense solve). dropTol:
+// instead, a row whose pivot falls under dropTol of its own diagonal
+// depends on the rows before it, and is dropped (its unknown is 0) - for a
+// consistent semidefinite system, where that leaves the answer as it is.
+RP.LinAlg.sparseFactor = function(sym, sp, shift, dropTol) {
+  var n = sym.n, cols = sym.cols, slot = sym.slot, pos = sym.pos, order = sym.order;
+  var D = new Float64Array(n), L = new Array(n), i, k, t;
+  for (k = 0; k < n; k++) L[k] = new Float64Array(cols[k].length);
+  for (i = 0; i < n; i++) {
+    var pi = pos[i];
+    D[pi] = sp.diag[i] + shift;
+    var it = sp.off[i].entries();
+    for (var e = it.next(); !e.done; e = it.next()) {
+      var pj = pos[e.value[0]];
+      if (pj > pi) L[pi][slot[pi].get(pj)] = e.value[1];
+    }
+  }
+  // Right-looking: column k scales, then updates the columns after it
+  for (k = 0; k < n; k++) {
+    var dk = D[k];
+    var ck = cols[k], Lk = L[k], len = ck.length;
+    if (dropTol && !(dk > dropTol * (sp.diag[order[k]] + shift))) {
+      D[k] = Infinity;
+      for (t = 0; t < len; t++) Lk[t] = 0;
+      continue;
+    }
+    if (!(dk > 1e-14)) return null;
+    for (t = 0; t < len; t++) {
+      var raw = Lk[t], lik = raw / dk, ri = ck[t];
+      D[ri] -= lik * raw;
+      var Li = L[ri], si = slot[ri];
+      for (var u = t + 1; u < len; u++) Li[si.get(ck[u])] -= lik * Lk[u];
+    }
+    for (t = 0; t < len; t++) Lk[t] /= dk;
+  }
+  return { D: D, L: L };
+};
+
+// x from a factorisation: L D Lᵀ x = b
+RP.LinAlg.sparseSubst = function(sym, F, b) {
+  var n = sym.n, cols = sym.cols, pos = sym.pos, D = F.D, L = F.L, i, k, t;
+  var y = new Float64Array(n);
+  for (i = 0; i < n; i++) y[pos[i]] = b[i];
+  for (k = 0; k < n; k++) {
+    var yk = y[k], c = cols[k], l = L[k];
+    if (yk !== 0) for (t = 0; t < c.length; t++) y[c[t]] -= l[t] * yk;
+  }
+  for (k = 0; k < n; k++) y[k] /= D[k];
+  for (k = n - 1; k >= 0; k--) {
+    var s = y[k], c2 = cols[k], l2 = L[k];
+    for (t = 0; t < c2.length; t++) s -= l2[t] * y[c2[t]];
+    y[k] = s;
+  }
+  var x = new Array(n);
+  for (i = 0; i < n; i++) x[i] = y[pos[i]];
+  return x;
+};
+
+// Solve (JᵀJ + shift·I) x = b, or null (see sparseFactor)
+RP.LinAlg.sparseSolve = function(sym, sp, shift, b, dropTol) {
+  var F = RP.LinAlg.sparseFactor(sym, sp, shift, dropTol);
+  return F ? RP.LinAlg.sparseSubst(sym, F, b) : null;
+};
+
+// The dense matrix JᵀJ + shift·I, for the fallback
+RP.LinAlg.sparseToDense = function(sp, shift) {
+  var n = sp.n, A = RP.LinAlg.zeroMatrix(n, n);
+  for (var i = 0; i < n; i++) {
+    A[i][i] = sp.diag[i] + shift;
+    sp.off[i].forEach(function(v, j) { A[i][j] = v; });
+  }
+  return A;
+};
+
+// A symbolic factorisation kept between solves (a drag re-solves the same
+// structure on every mouse move; key it by size, as a drag alternates
+// between solves with the point pinned and without). Reused while it covers the new pattern:
+// elimination fill only grows with the graph, so an ordering whose pattern
+// holds every nonzero also holds all the fill.
+RP.LinAlg.cachedSymbolic = function(holder, key, sp) {
+  var c = holder[key];
+  if (c && c.n === sp.n && RP.LinAlg.sparseCovers(c, sp)) return c;
+  c = RP.LinAlg.sparseSymbolic(sp, sp.n);
+  holder[key] = c;
+  return c;
 };

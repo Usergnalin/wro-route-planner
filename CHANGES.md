@@ -1,5 +1,36 @@
 # Changes — 2026-12-16
 
+## Faster solving: sparse factorisation, fewer iterations
+
+**Why:** on a full mat project (RM2026Prelims: 217 points, 292
+constraints, 434 parameters) a coincident took ~120 ms from click to move
+here (~0.3 s on a slower ARM laptop), and every drag step ~128 ms. Nearly
+all of it was dense O(n³) elimination of a matrix that is almost all zeros.
+
+**Changed**
+- **Sparse LDLᵀ** (js/sketch/linalg.js): from 80 parameters up, each solver
+  step builds JᵀJ sparse, orders it by minimum degree, and factorises only
+  the nonzeros (plus fill). The ordering is kept on the sketch between
+  solves while it still fits. The dense solve stays for small sketches and
+  as the fallback if a pivot fails.
+- **Drag projection without the dense saddle-point solve:** its parameter
+  block is diagonal, so it reduces to a sparse positive-semidefinite system
+  in the multipliers, refined to full precision; redundant constraints are
+  dropped there, and if the answer still breaks a constraint the dense
+  solve decides.
+- **Fewer iterations:** Levenberg-Marquardt starts at λ = 1e-12 (was 1e-6)
+  and grows 10x per rejected step (was 4x, with 16 retries, was 12). The
+  old start damped weak directions by up to ~1e8 against angle-weighted
+  rows, so convergence crawled: a coincident took 10 iterations, now 2.
+
+**Measured** (RM2026Prelims, this machine): solve on applying a coincident
+67 ms -> ~10 ms; a drag step 128 ms -> ~9 ms; results agree with the dense
+solve to 1e-12 px. The rest of the click-to-move time is now the UI refresh
+(~42 ms).
+
+**Tests:** tests/sparse.js; every suite also passes with the sparse path
+forced on for all sizes (RP.Sketch.SPARSE_MIN = 0).
+
 ## Geometry tabs: choosing between overlapping geometry; Config dialog
 
 **Why:** where lines and curves overlap a click picks whichever is nearest,
