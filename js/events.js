@@ -762,12 +762,28 @@ RP.initEvents = function() {
   // ======================================================================
   // FILE INPUT
   // ======================================================================
+  // Reading a photo: the progress bar runs from reading the file (real
+  // progress) on through decoding it (RP.photoJob, finished where the
+  // photo is taken in, js/persist.js)
+  function readPhoto(file) {
+    var job = RP.photoJob = RP.startJob('Reading the photo').stage(0, 0.4, 300 + file.size / 30000);
+    var reader = new FileReader();
+    reader.onprogress = function(ev) { if (ev.lengthComputable) job.set(0.4 * ev.loaded / ev.total); };
+    reader.onload = function(ev) {
+      job.stage(0.4, 0.97, 400 + file.size / 3000);
+      RP.openImage(ev.target.result);
+      // a choice dialog may come first, or nothing (cancelled): don't hold
+      // the bar open waiting
+      setTimeout(function() { if (RP.photoJob === job && !RP.photoJobTaken) { job.done(); RP.photoJob = null; } }, 0);
+      RP.photoJobTaken = false;
+    };
+    reader.onerror = function() { job.done(); RP.photoJob = null; };
+    reader.readAsDataURL(file);
+  }
   RP.dom.fileInput.addEventListener('change', function(e) {
     var file = e.target.files[0];
     if (!file) return;
-    var reader = new FileReader();
-    reader.onload = function(ev) { RP.openImage(ev.target.result); };
-    reader.readAsDataURL(file);
+    readPhoto(file);
     RP.dom.fileInput.value = '';
   });
 
@@ -780,9 +796,7 @@ RP.initEvents = function() {
     e.preventDefault();
     var file = e.dataTransfer.files[0];
     if (!file || !file.type.startsWith('image/')) return;
-    var reader = new FileReader();
-    reader.onload = function(ev) { RP.openImage(ev.target.result); };
-    reader.readAsDataURL(file);
+    readPhoto(file);
   });
 
   // ======================================================================

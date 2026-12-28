@@ -1,5 +1,24 @@
 # Changes — 2026-12-28
 
+## A progress bar for slow work
+
+**Added:** a thin green bar under the top bar (js/ui/progress.js) while
+something takes a while: **detecting mat lines**, **opening a project**,
+**reading a photo** (open, drop or replace) and **saving**. Reading a file
+shows real progress; the rest can't say how far along it is, so each stage
+creeps towards its end over about the time it is expected to take (from the
+photo's or file's size) and never claims to be finished early - feedback
+that something is happening and roughly how far, not a promise. It shows
+after ~250 ms, so quick jobs don't flash it; work that is about to block
+the page (parsing a project, reading the photo for detection) puts it up at
+once and lets it paint first. Several jobs share it (the one furthest
+behind); its label is in the bar's aria-label.
+
+For anything new that takes time: `var job = RP.startJob('Doing X');
+job.stage(from, to, ms); job.set(fraction); job.done();`.
+
+**Tests:** tests/sketch-ui.js (progress jobs).
+
 ## Detect mat lines
 
 **Added:** Sketch sidebar → **Detect mat lines**. Finds the mat's printed
