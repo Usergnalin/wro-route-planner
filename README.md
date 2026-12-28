@@ -107,7 +107,8 @@ wro-route-planner/
 │   │                     UI sync (dropdown + sidebar list)
 │   ├── output.js       # Instruction generation + code template output
 │   │                     (single computeSteps() source for both)
-│   ├── persist.js      # save/open project as .json, image loading
+│   ├── persist.js      # Project file contents, opening projects, replacing the photo
+│   ├── autosave.js     # The file on disk: save, save as, autosave, unsaved-changes warning
 │   ├── config.js       # Robot config panel, project-wide code settings, config migration
 │   │                     prompt, recalibration
 │   ├── events.js       # All mouse/touch/keyboard/button event handlers
@@ -132,7 +133,7 @@ wro-route-planner/
 
 ```
 core.js → ui/icons.js → ui/chrome.js → sketch/* → render.js → routes.js → model/* → output.js
-        → sim/* → persist.js → config.js → ui/sketch-ui, route-ui, params-ui, sim-ui → events.js → main.js
+        → sim/* → persist.js → autosave.js → config.js → ui/sketch-ui, route-ui, params-ui, sim-ui → events.js → main.js
 ```
 
 All modules extend the shared `window.RP` namespace. `core.js` initializes the namespace and global state; `main.js` kicks off the app.
@@ -321,6 +322,9 @@ All modules extend the shared `window.RP` namespace. `core.js` initializes the n
 
 ### Persistence
 - [x] Save/Open projects as `.json` files (includes image, routes, calibration, config)
+- [x] **Autosave to the same file** in Chrome and Edge, once saved or opened (Ctrl+S); other
+      browsers download a copy. Can be turned off per project in Config > Saving. Warns before leaving with unsaved changes
+- [x] **Replace the mat photo** without losing the project (open or drop an image)
 - [x] Undo/Redo (80 levels, covers all mutations)
 
 ### UX
@@ -406,7 +410,6 @@ All modules extend the shared `window.RP` namespace. `core.js` initializes the n
 - [ ] Arrow-key navigation inside menus (they open on click / Enter and close on Escape, but items are reached with Tab)
 - [ ] Print-friendly route card layout
 - [ ] Dark/light theme toggle
-- [ ] Session auto-recovery (restore last state on accidental close)
 - [ ] `package.json` with ESLint/Prettier for code quality enforcement
 - [ ] `<script defer>` on all JS loads for non-blocking parse
 - [ ] Inline `onclick` handlers migrated to `addEventListener`
@@ -430,7 +433,7 @@ All modules extend the shared `window.RP` namespace. `core.js` initializes the n
 6. Switch to **📍 Route** tool. Click near the last waypoint dot and drag to extend the route. Waypoints snap to your construction lines.
 7. Click **🤖 Robot Config** to set chassis dimensions, start position, and heading.
 8. Read the turn-by-turn instructions and copy the generated code from the **📋 Instructions** panel at the bottom.
-9. Save your work: **File** → **💾 Save Project**.
+9. Save your work: **Ctrl+S**. In Chrome and Edge it autosaves to that file from then on.
 
 ### For an AI Agent
 1. This is a browser-based offline tool. You can inspect the codebase (see [Architecture](#architecture) above) and the [AUDIT.md](./AUDIT.md) for known issues.

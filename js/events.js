@@ -739,7 +739,7 @@ RP.initEvents = function() {
     var file = e.target.files[0];
     if (!file) return;
     var reader = new FileReader();
-    reader.onload = function(ev) { RP.loadImageFromDataUrl(ev.target.result); };
+    reader.onload = function(ev) { RP.openImage(ev.target.result); };
     reader.readAsDataURL(file);
     RP.dom.fileInput.value = '';
   });
@@ -754,7 +754,7 @@ RP.initEvents = function() {
     var file = e.dataTransfer.files[0];
     if (!file || !file.type.startsWith('image/')) return;
     var reader = new FileReader();
-    reader.onload = function(ev) { RP.loadImageFromDataUrl(ev.target.result); };
+    reader.onload = function(ev) { RP.openImage(ev.target.result); };
     reader.readAsDataURL(file);
   });
 
@@ -866,16 +866,12 @@ RP.initEvents = function() {
 
   // (Route create/switch/delete handlers removed — there is one route.)
 
-  if (RP.dom.btnSaveProject) RP.dom.btnSaveProject.addEventListener('click', RP.saveProject);
+  if (RP.dom.btnSaveProject) RP.dom.btnSaveProject.addEventListener('click', function() { RP.saveProject(); });
+  var btnSaveAs = document.getElementById('btn-save-project-as');
+  if (btnSaveAs) btnSaveAs.addEventListener('click', function() { RP.saveProjectAs(); });
 
   if (RP.dom.btnOpenProject) {
-    RP.dom.btnOpenProject.addEventListener('click', function() {
-      var input = document.createElement('input');
-      input.type = 'file';
-      input.accept = '.json';
-      input.onchange = function(e) { if (e.target.files[0]) RP.openProject(e.target.files[0]); };
-      input.click();
-    });
+    RP.dom.btnOpenProject.addEventListener('click', function() { RP.pickProject(); });
   }
 
   if (RP.dom.btnInstrToggle) {
@@ -894,7 +890,16 @@ RP.initEvents = function() {
 
   if (RP.dom.btnClearAll) {
     RP.dom.btnClearAll.addEventListener('click', function() {
-      if (!confirm('Clear all lines, routes, calibration, robot config, and code templates?')) return;
+      if (!confirm('Clear all lines, routes, calibration, robot config, and code templates?' +
+                   (RP.projectFile() ? '\n\n' + RP.projectFile().name + ' is kept' + (RP.isDirty() && !RP.willAutosave() ? ' as you last saved it' : '') +
+                    '; this becomes a new project.' : ''))) return;
+      // Finish saving, then let go of the file: autosaving an empty project
+      // over it would turn an undoable clear into a permanent one.
+      var closing = RP.willAutosave() && RP.projectFile();
+      if (closing) RP.flushSave().then(function(ok) {
+        if (!ok) alert('Your last changes could not be saved to ' + closing.name + '. Press Ctrl+Z to undo the clear.');
+      });
+      RP.setProjectFile(null);
       RP.pushHistory('Clear all');
       RP.resetSketch();
       RP.calibration = null;
@@ -912,6 +917,7 @@ RP.initEvents = function() {
       RP.updateRouteSelect();
       RP.updateSideRouteList();
       RP.render();
+      RP.markSaved();
     });
   }
 

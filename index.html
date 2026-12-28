@@ -18,7 +18,8 @@
       <div class="menu-pop" role="menu">
         <div id="file-input-wrap" class="menu-item"><i data-icon="image"></i><span>Open image…</span><input type="file" id="file-input" accept="image/*"></div>
         <button id="btn-open-project" class="menu-item"><i data-icon="open"></i><span>Open project…</span></button>
-        <button id="btn-save-project" class="menu-item"><i data-icon="save"></i><span>Save project</span></button>
+        <button id="btn-save-project" class="menu-item" title="Ctrl+S"><i data-icon="save"></i><span>Save project</span></button>
+        <button id="btn-save-project-as" class="menu-item" title="Save to a different file (Ctrl+Shift+S)"><i data-icon="save"></i><span>Save as…</span></button>
         <div class="menu-sep"></div>
         <button id="btn-clear-all" class="menu-item danger"><i data-icon="clear"></i><span>Clear everything…</span></button>
       </div>
@@ -36,6 +37,7 @@
   </div>
 
   <div id="top-bar-right">
+    <button id="save-status" class="chip"></button>
     <span id="calib-status" class="chip"></span>
     <span id="image-info" class="tb-meta">No image</span>
     <div class="tb-group">
@@ -220,6 +222,7 @@
       <button class="modal-tab active" data-tab-target="robot" role="tab" aria-selected="true"><i data-icon="robot"></i><span>Robot</span></button>
       <button class="modal-tab" data-tab-target="code" role="tab" aria-selected="false"><i data-icon="code"></i><span>Code &amp; parameters</span></button>
       <button class="modal-tab" data-tab-target="display" role="tab" aria-selected="false"><i data-icon="eye"></i><span>Display</span></button>
+      <button class="modal-tab" data-tab-target="saving" role="tab" aria-selected="false"><i data-icon="save"></i><span>Saving</span></button>
     </div>
     <button id="btn-robot-close" class="icon-btn" title="Close (Esc)" aria-label="Close"><i data-icon="close"></i></button>
   </div>
@@ -252,6 +255,13 @@
     <h4 class="modal-section">Geometry tabs</h4>
     <label class="field-row">Tabs on lines and curves <select id="display-tabs"><option value="on">Shown</option><option value="off">Hidden</option></select></label>
     <div class="hint">A small tab in the middle of every line and curve; where geometry overlaps they slide apart so each can be hovered and clicked.</div>
+  </div>
+
+  <!-- Autosave (js/autosave.js), saved with the project -->
+  <div data-tab-pane="saving" class="hidden">
+    <h4 class="modal-section">Autosave</h4>
+    <label class="field-row">Save edits to the project file <select id="autosave-mode"><option value="on">Automatically</option><option value="off">Only when I save</option></select></label>
+    <div class="hint" id="autosave-hint">Automatically: a few seconds after each edit, once the project has a file. Only when I save: nothing is written until Ctrl+S. Saved with the project.</div>
   </div>
 
   <!-- Built by js/ui/params-ui.js: General, then one page per movement. -->
@@ -295,6 +305,7 @@
 <script src="js/sim/pose.js"></script>
 <script src="js/sim/collision.js"></script>
 <script src="js/persist.js"></script>
+<script src="js/autosave.js"></script>
 <script src="js/config.js"></script>
 <script src="js/ui/sketch-ui.js"></script>
 <script src="js/ui/polyline.js"></script>

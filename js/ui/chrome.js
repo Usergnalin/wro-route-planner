@@ -65,6 +65,55 @@ var RP = window.RP || {};
     }
   }, true);
 
+  // ---- choice dialog --------------------------------------------------
+  // A question with named answers, for where OK / Cancel would not say what
+  // either one does.  opts: { title, text, choices: [{ id, label, hint,
+  // primary, danger }] }.  Resolves to the chosen id, or null if cancelled.
+  RP.openChoiceDialog = function(opts) {
+    return new Promise(function(resolve) {
+      var back = document.createElement('div');
+      back.id = 'choice-backdrop';
+      var dlg = document.createElement('div');
+      dlg.id = 'choice-dialog';
+      dlg.setAttribute('role', 'dialog');
+      dlg.setAttribute('aria-modal', 'true');
+      dlg.setAttribute('aria-label', opts.title);
+      dlg.innerHTML = '<h3>' + RP.escapeHtml(opts.title) + '</h3>' +
+        (opts.text ? '<p>' + RP.escapeHtml(opts.text) + '</p>' : '') +
+        opts.choices.map(function(c) {
+          return '<button type="button" class="cd-choice' + (c.primary ? ' primary' : '') +
+            (c.danger ? ' danger' : '') + '" data-choice="' + c.id + '"><b>' + RP.escapeHtml(c.label) + '</b>' +
+            (c.hint ? '<small>' + RP.escapeHtml(c.hint) + '</small>' : '') + '</button>';
+        }).join('') +
+        '<div class="cd-actions"><button type="button" class="pill-btn" data-choice="">Cancel</button></div>';
+      function done(id) {
+        window.removeEventListener('keydown', key, true);
+        back.remove();
+        dlg.remove();
+        resolve(id || null);
+      }
+      // Capture phase: no shortcut may reach the canvas behind the dialog.
+      function key(e) {
+        if (e.key === 'Escape') { e.preventDefault(); done(null); }
+        if (e.key === 'Tab') {
+          var bs = [].slice.call(dlg.querySelectorAll('button'));
+          var at = bs.indexOf(document.activeElement);
+          bs[(at + (e.shiftKey ? -1 : 1) + bs.length) % bs.length].focus();
+          e.preventDefault();
+        }
+        e.stopPropagation();
+      }
+      [].forEach.call(dlg.querySelectorAll('button'), function(b) {
+        b.addEventListener('click', function() { done(b.getAttribute('data-choice')); });
+      });
+      back.addEventListener('mousedown', function() { done(null); });
+      window.addEventListener('keydown', key, true);
+      document.body.appendChild(back);
+      document.body.appendChild(dlg);
+      (dlg.querySelector('.primary') || dlg.querySelector('.cd-actions button')).focus();
+    });
+  };
+
   // ---- tabs (the Robot & Code dialog) ---------------------------------
   var tabBtns = document.querySelectorAll('[data-tab-target]');
   for (var t = 0; t < tabBtns.length; t++) {

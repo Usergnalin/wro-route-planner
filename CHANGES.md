@@ -1,3 +1,40 @@
+# Changes — 2026-12-28
+
+## Autosave to the project file; replacing the photo
+
+**Why:** a refresh or a closed tab lost everything since the last save, and
+opening or dropping an image silently replaced the whole project, undo
+history included.
+
+**Added**
+- **Autosave** (js/autosave.js): in Chrome and Edge, Save asks once where the
+  `.json` goes, and edits are written to that same file from then on (about
+  2-3 s after you stop, at least every 10 s while you don't). Opening a
+  project does the same for the file you opened. Still nothing in browser
+  storage, so after a reload you open the file again.
+- **Config > Saving** turns autosave off for a project; then only an explicit
+  save writes, and leaving with changes asks first.
+- A **save status** chip in the top bar; click it to save.
+  **Ctrl+S** saves, **Ctrl+Shift+S** / File > Save as picks a new file.
+- A warning before leaving the page, or opening another project, with
+  unsaved changes. Every browser gets this one. Firefox and Safari cannot
+  write to a chosen file, so there Save still downloads a copy.
+- **Opening an image asks** whether it replaces this project's photo
+  (keeping everything, undoable) or starts a new project. A replacement is
+  drawn at the old photo's width, so geometry and calibration hold;
+  the file stores that size as `imageSize`.
+
+**Decisions**
+- Changes are found by comparing the project with what was last written,
+  not by hooking edits: many edits make no undo step, and a missed hook
+  would be work silently not saved.
+- If the file changed on disk since this tab last wrote it (two tabs open),
+  autosave pauses and asks instead of overwriting.
+- Clear everything, and starting a new project, let go of the file first, so
+  an empty project is never autosaved over a real one.
+
+**Tests:** tests/autosave.js.
+
 # Changes — 2026-12-16
 
 ## Checkpoints are now called Triggers

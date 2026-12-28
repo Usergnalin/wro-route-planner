@@ -27,7 +27,7 @@ RP.render = function() {
     ctx.save();
     ctx.translate(RP.offsetX, RP.offsetY);
     ctx.scale(RP.scale, RP.scale);
-    ctx.drawImage(RP.img, 0, 0);
+    ctx.drawImage(RP.img, 0, 0, RP.imgNaturalW, RP.imgNaturalH);
     ctx.restore();
   }
 
@@ -786,7 +786,7 @@ RP.render = function() {
   ctx.restore();
 
   // --- Update status ---
-  var info = RP.imgNaturalW ? (RP.imgNaturalW + '×' + RP.imgNaturalH + '  ·  ' + Math.round(RP.scale * 100) + '%') : 'No image';
+  var info = RP.imgNaturalW ? (Math.round(RP.imgNaturalW) + '×' + Math.round(RP.imgNaturalH) + '  ·  ' + Math.round(RP.scale * 100) + '%') : 'No image';
   RP.dom.imageInfo.textContent = info;
   RP.dom.calibStatus.textContent = RP.calibration ? RP.calibration.pixelsPerMm.toFixed(4) + ' px/mm' : '';
 
