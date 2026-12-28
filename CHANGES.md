@@ -1,5 +1,22 @@
 # Changes — 2026-12-28
 
+## Faster "fully constrained" check for big sketches
+
+**Why:** the rank (which labels the sketch under / fully constrained /
+redundant) was still dense: it scanned all of the m x n Jacobian, which
+dominated once there were hundreds of points. Pinned lines were the worst
+case - nothing to solve, so the rank was the whole cost: 300 fixed lines
+~240 ms per solve, 600 ~1 s.
+
+**Changed:** from RP.Sketch.SPARSE_MIN (80 unknowns) up, the rank is found
+by elimination on the nonzeros only (RP.LinAlg.sparseRank): the same method
+and the same cutoff, so the same answer, ~30x faster there (300 fixed lines
+8 ms, 600 32 ms). Not through JᵀJ like the solve: squaring would square
+how small a nearly-zero pivot looks, past what a double can resolve.
+
+**Tests:** tests/sparse.js (agreement with the dense rank on random,
+redundant and near-redundant matrices; 300 pinned lines).
+
 ## Geometry rows: a move-to-current-group button; dragging reaches every column
 
 **Added**

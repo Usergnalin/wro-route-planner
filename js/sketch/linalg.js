@@ -325,3 +325,64 @@ RP.LinAlg.cachedSymbolic = function(holder, key, sp) {
   holder[key] = c;
   return c;
 };
+
+// Numerical rank of the m x n matrix M by elimination on its nonzeros only:
+// the same method and cutoff as RP.LinAlg.rank (column by column, the
+// largest remaining entry as pivot, 1e-9 of the largest entry as zero), so
+// the same answer, in time that follows the nonzeros instead of m x n. Not
+// done through JᵀJ like the sparse solve: squaring the matrix squares how
+// small a nearly-zero pivot looks, past what a double can tell from zero,
+// and the rank gets one try (it labels the sketch), not a next iteration.
+// A sketch's Jacobian has a handful of entries per row; pinned points one.
+RP.LinAlg.sparseRank = function(M, m, n) {
+  if (m <= 0 || n <= 0) return 0;
+  var rows = new Array(m), byCol = new Array(n), maxAbs = 0, i, j;
+  for (j = 0; j < n; j++) byCol[j] = null;
+  for (i = 0; i < m; i++) {
+    var src = M[i], row = new Map();
+    for (j = 0; j < n; j++) {
+      var v = src[j];
+      if (v !== 0) {
+        row.set(j, v);
+        (byCol[j] || (byCol[j] = new Set())).add(i);
+        var a = Math.abs(v);
+        if (a > maxAbs) maxAbs = a;
+      }
+    }
+    rows[i] = row;
+  }
+  if (maxAbs === 0) return 0;
+  var tol = 1e-9 * maxAbs, used = new Uint8Array(m), rank = 0;
+  for (var col = 0; col < n; col++) {
+    var cands = byCol[col];
+    if (!cands || !cands.size) continue;
+    var piv = -1, best = tol;
+    cands.forEach(function(r) {
+      if (used[r]) return;
+      var a = Math.abs(rows[r].get(col) || 0);
+      if (a > best) { best = a; piv = r; }
+    });
+    if (piv < 0) continue;
+    used[piv] = 1;
+    rank++;
+    var prow = rows[piv], d = prow.get(col);
+    var others = [];
+    cands.forEach(function(r) { if (!used[r]) others.push(r); });
+    for (var k = 0; k < others.length; k++) {
+      var r = others[k], rrow = rows[r], f = (rrow.get(col) || 0) / d;
+      if (f === 0) continue;
+      prow.forEach(function(pv, pj) {
+        if (pj < col) return;
+        var nv = (rrow.get(pj) || 0) - f * pv;
+        if (pj === col || nv === 0) {
+          rrow.delete(pj);
+          if (byCol[pj]) byCol[pj].delete(r);
+        } else {
+          if (!rrow.has(pj)) (byCol[pj] || (byCol[pj] = new Set())).add(r);
+          rrow.set(pj, nv);
+        }
+      });
+    }
+  }
+  return rank;
+};

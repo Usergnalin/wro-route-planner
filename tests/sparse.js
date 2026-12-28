@@ -130,4 +130,38 @@ check('the ordering is kept between solves of the same structure', () => {
   assert(count === 0, 'recomputed ' + count + ' times');
 });
 
+check('sparse rank agrees with the dense one: random sparse, redundant and near-redundant rows', () => {
+  const RP = fresh(), LA = RP.LinAlg;
+  let seed = 11; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (let t = 0; t < 60; t++) {
+    const m = 5 + Math.floor(rnd() * 40), n = 5 + Math.floor(rnd() * 40);
+    const M = [];
+    for (let i = 0; i < m; i++) {
+      const row = new Array(n).fill(0);
+      for (let k = 0; k < 3; k++) row[Math.floor(rnd() * n)] = rnd() * 200 - 100;
+      M.push(row);
+    }
+    // some rows combinations of others, one a whisker off
+    for (let k = 0; k < 3 && m > 4; k++) {
+      const a = Math.floor(rnd() * m), b = Math.floor(rnd() * m), c = Math.floor(rnd() * m);
+      M[c] = M[a].map((v, j) => v * 2 - M[b][j] + (k === 2 ? 1e-12 * rnd() : 0));
+    }
+    const d = LA.rank(M, m, n), sp = LA.sparseRank(M, m, n);
+    assert(d === sp, 'case ' + t + ': dense ' + d + ', sparse ' + sp);
+  }
+  assert(LA.sparseRank([[0, 0], [0, 0]], 2, 2) === 0, 'all zero');
+});
+
+check('pinned points: the rank no longer scans the whole matrix (300 locked lines)', () => {
+  const RP = fresh(), S = RP.Sketch, sk = RP.sketch;
+  for (let i = 0; i < 300; i++) {
+    const m = RP.addConstructionLine(10 + (i % 30) * 60, 10 + Math.floor(i / 30) * 60, 50 + (i % 30) * 60, 30 + Math.floor(i / 30) * 60);
+    S.addConstraint(sk, 'fix', [m.line.p1]); S.addConstraint(sk, 'fix', [m.line.p2]);
+  }
+  RP.solveSketch();
+  const t0 = Date.now(); const res = S.solve(sk); const ms = Date.now() - t0;
+  assert(res.status === 'full' && res.rank === 1200, res.status + ' rank ' + res.rank);
+  assert(ms < 120, 'took ' + ms + ' ms (dense: ~250)');
+});
+
 if (!report()) process.exitCode = 1;
