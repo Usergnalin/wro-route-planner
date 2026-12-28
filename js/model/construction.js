@@ -458,16 +458,37 @@ RP.REFERENCE_GROUP_NAME = 'Mat lines';
 RP.REFERENCE_EDGE_GROUP_NAME = 'Mat line edges';
 
 // The group for centres ('centre') or ink outlines ('edge')
+RP.REFERENCE_KINDS = { centre: RP.REFERENCE_GROUP_NAME, edge: RP.REFERENCE_EDGE_GROUP_NAME, start: 'Start area' };
+
+// The group for a kind of reference geometry: 'centre' (mat line centres),
+// 'edge' (their outlines) or 'start' (the start area)
 RP.referenceGroup = function(kind) {
-  var edge = kind === 'edge';
+  kind = RP.REFERENCE_KINDS[kind] ? kind : 'centre';
   for (var i = 0; i < RP.groups.length; i++) {
     var g0 = RP.groups[i];
-    if (g0.isReference && !!g0.isReferenceEdge === edge) return g0;
+    // (isReferenceEdge: how edges were marked before kinds had names)
+    var k0 = g0.refKind || (g0.isReferenceEdge ? 'edge' : 'centre');
+    if (g0.isReference && k0 === kind) return g0;
   }
-  var g = RP.addGroup(edge ? RP.REFERENCE_EDGE_GROUP_NAME : RP.REFERENCE_GROUP_NAME);
+  var g = RP.addGroup(RP.REFERENCE_KINDS[kind]);
   g.isReference = true;
-  if (edge) g.isReferenceEdge = true;
+  g.refKind = kind;
   return g;
+};
+
+// The start area (js/vision/start-area.js) as straight pieces: the outer
+// square, the inner 250 mm one, and the centre cross between the outer
+// square's mid-sides - corners shared, so the squares close
+RP.startAreaPieces = function(sa) {
+  if (!sa) return [];
+  var out = [];
+  function square(c) { for (var i = 0; i < 4; i++) out.push({ type: 'line', a: c[i], b: c[(i + 1) % 4] }); }
+  square(sa.outer);
+  square(sa.inner);
+  var o = sa.outer, mid = function(p, q) { return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }; };
+  out.push({ type: 'line', a: mid(o[0], o[1]), b: mid(o[3], o[2]) });
+  out.push({ type: 'line', a: mid(o[0], o[3]), b: mid(o[1], o[2]) });
+  return out;
 };
 
 // What the list says about a piece that isn't a plain black line
@@ -488,7 +509,7 @@ function referenceNote(q) {
 // outline). -> the new entity ids. The caller pushes the undo step.
 RP.addReferenceLines = function(items, kind, opts) {
   opts = opts || {};
-  kind = kind === 'edge' ? 'edge' : 'centre';
+  kind = RP.REFERENCE_KINDS[kind] ? kind : 'centre';
   var sk = RP.ensureSketch(), g = RP.referenceGroup(kind), made = [];
   var byObj = typeof Map !== 'undefined' ? new Map() : null, pool = opts.pool || [];
   function pointFor(p) {
@@ -534,8 +555,11 @@ RP.replaceReferenceLines = function(found, tol) {
   var res = { added: 0, kept: 0, removed: 0, inUse: 0 };
   var routeIds = {};
   (RP.routes || []).forEach(function(r) { (r.actions || []).forEach(function(a) { if (a.entityId != null) routeIds[a.entityId] = true; }); });
-  ['centre', 'edge'].forEach(function(kind) {
-    var list = (kind === 'edge' ? found.edges : found.centres) || [];
+  // found.start is the start area's pieces (RP.startAreaPieces), or
+  // undefined to leave the start area there is alone
+  ['centre', 'edge', 'start'].forEach(function(kind) {
+    if (kind === 'start' && found.start === undefined) return;
+    var list = (kind === 'edge' ? found.edges : (kind === 'start' ? found.start : found.centres)) || [];
     var old = RP.Sketch.entityIds(sk).filter(function(id) {
       var m = RP.constructionMeta[id];
       return m && m.role === RP.REFERENCE_ROLE && (m.refKind || 'centre') === kind;

@@ -47,15 +47,24 @@ function samplePhoto() {
 
 // The detector, off the page where a worker can start
 var workerUrl = null;
+// The mat lines and the start area (js/vision/start-area.js) in one go
+function detectAll(image, s) {
+  var found = RP.LineDetect.detect(image, s);
+  try { found.start = RP.StartArea.find(image, s); } catch (e) { found.start = null; }
+  return found;
+}
+
 function detectInWorker(image, s) {
   return new Promise(function(resolve, reject) {
-    if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || !RP.lineDetectFactory) { reject(new Error('no worker')); return; }
+    if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || !RP.lineDetectFactory || !RP.startAreaFactory) { reject(new Error('no worker')); return; }
     var w;
     try {
       if (!workerUrl) {
         var src = 'var RP = {}; RP.LineDetect = (' + RP.lineDetectFactory.toString() + ')();\n' +
-                  'onmessage = function(e) { try { postMessage({ ok: true, found: RP.LineDetect.detect(e.data.image, e.data.s) }); }' +
-                  ' catch (err) { postMessage({ ok: false, error: String(err && err.message || err) }); } };';
+                  'RP.StartArea = (' + RP.startAreaFactory.toString() + ')();\n' +
+                  'onmessage = function(e) { try { postMessage({ ok: true, found: detectAll(e.data.image, e.data.s) }); }' +
+                  ' catch (err) { postMessage({ ok: false, error: String(err && err.message || err) }); } };\n' +
+                  'var detectAll = ' + detectAll.toString() + ';';
         workerUrl = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
       }
       w = new Worker(workerUrl);
@@ -70,7 +79,7 @@ RP.startLineDetection = function() {
   if (!RP.img) { RP.showMessage('Load an image first.'); return; }
   if (RP.activeDocId === RP.DOC_ROBOT) { RP.showMessage('Mat lines are found on the mat - switch to the Mat document.'); return; }
   if (RP.setTool) RP.setTool('constrain');
-  var rv = RP.lineReview = { centres: [], edges: [], edgesOn: true, running: true };
+  var rv = RP.lineReview = { centres: [], edges: [], start: null, edgesOn: true, startOn: true, running: true };
   // Progress: reading the photo, then the detector (no progress of its own:
   // timed by the size of the image - about 3 s for a full mat at 2 px/mm)
   rv.job = RP.startJob('Finding the mat lines', { immediate: true }).stage(0, 0.12, 900);
@@ -83,14 +92,17 @@ RP.startLineDetection = function() {
     rv.job.stage(0.12, 0.97, 600 + 2800 * sample.image.width * sample.image.height / (4724 * 2286));
     detectInWorker(sample.image, sample.s).catch(function() {
       setStatus('Looking for lines… (the page pauses for a few seconds)');
-      return new Promise(function(res) { setTimeout(function() { res(RP.LineDetect.detect(sample.image, sample.s)); }, 30); });
+      return new Promise(function(res) { setTimeout(function() { res(detectAll(sample.image, sample.s)); }, 30); });
     }).then(function(found) {
       if (RP.lineReview !== rv) return;
       // Back to project pixels, each shared point once
       var seen = typeof Set !== 'undefined' ? new Set() : null;
       function sc(p) { if (p && !(seen && seen.has(p))) { if (seen) seen.add(p); p.x *= sample.f; p.y *= sample.f; } }
       found.centres.concat(found.edges).forEach(function(q) { sc(q.a); sc(q.b); sc(q.v); q.off = false; });
+      if (found.start) { found.start.outer.concat(found.start.inner, [found.start.centre]).forEach(sc); }
       rv.centres = found.centres; rv.edges = found.edges; rv.running = false;
+      rv.start = found.start || null;
+      rv.startPieces = RP.startAreaPieces(rv.start);
       rv.job.done();
       rv.ms = Date.now() - t0;
       updatePanel();
@@ -116,7 +128,9 @@ RP.acceptLineDetection = function() {
   if (!rv || rv.running) return;
   var keep = function(l) { return l.filter(function(q) { return !q.off; }); };
   RP.pushHistory('Detect mat lines');
-  var res = RP.replaceReferenceLines({ centres: keep(rv.centres), edges: rv.edgesOn ? keep(rv.edges) : [] });
+  // The start area: only touched when one was found and it is switched on
+  var start = rv.start && rv.startOn ? rv.startPieces : undefined;
+  var res = RP.replaceReferenceLines({ centres: keep(rv.centres), edges: rv.edgesOn ? keep(rv.edges) : [], start: start });
   RP.cancelLineDetection();
   RP.refreshSketchUI();
   if (RP.updateLayerList) RP.updateLayerList();
@@ -169,6 +183,12 @@ RP.drawLineReview = function(ctx) {
   }
   ctx.save();
   ctx.lineCap = 'round';
+  if (rv.start && rv.startOn) (rv.startPieces || []).forEach(function(q) {
+    trace(q);
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineWidth = 4 / s; ctx.stroke();
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2 / s; ctx.stroke();
+  });
   if (rv.edgesOn) rv.edges.forEach(function(q) {
     trace(q);
     ctx.setLineDash(q.off ? [4 / s, 4 / s] : []);
@@ -205,6 +225,7 @@ function showPanel() {
     '<h3>Detect mat lines</h3>' +
     '<div class="lr-status" id="lr-status">Looking for lines… a few seconds on a full mat</div>' +
     '<label class="lr-check"><input type="checkbox" id="lr-edges" checked><span>Include the lines’ edges</span></label>' +
+    '<label class="lr-check" id="lr-start-row"><input type="checkbox" id="lr-start" checked><span id="lr-start-text">Include the start area</span></label>' +
     '<div class="lr-hint">Centres are what a line follower drives along, split at every junction; edges are the ink’s outline. ' +
     'Click a piece on the mat to leave it out (or bring it back). Esc cancels.</div>' +
     '<div class="vd-actions"><button type="button" class="pill-btn" id="lr-cancel">Cancel</button>' +
@@ -212,6 +233,9 @@ function showPanel() {
   (RP.dom.wrap || document.body).appendChild(p);
   p.querySelector('#lr-edges').addEventListener('change', function(e) {
     if (RP.lineReview) { RP.lineReview.edgesOn = e.target.checked; updatePanel(); RP.render(); }
+  });
+  p.querySelector('#lr-start').addEventListener('change', function(e) {
+    if (RP.lineReview) { RP.lineReview.startOn = e.target.checked; updatePanel(); RP.render(); }
   });
   p.querySelector('#lr-cancel').addEventListener('click', RP.cancelLineDetection);
   p.querySelector('#lr-ok').addEventListener('click', RP.acceptLineDetection);
@@ -233,6 +257,9 @@ function updatePanel() {
   setStatus(nc + ' centre' + (nc === 1 ? '' : 's') + (arcs ? ' (' + arcs + ' curved)' : '') +
             (rv.edgesOn ? ' and ' + ne + ' edge' + (ne === 1 ? '' : 's') : '') +
             (off ? ' · ' + off + ' left out' : '') + (rv.ms ? ' · found in ' + (rv.ms / 1000).toFixed(1) + ' s' : ''));
+  var stxt = document.getElementById('lr-start-text'), sbox = document.getElementById('lr-start');
+  if (stxt) stxt.textContent = rv.start ? 'Include the start area (' + Math.round(rv.start.sizeMm.inner) + ' mm square, found)' : 'No start area found';
+  if (sbox) sbox.disabled = !rv.start;
   var ok = document.getElementById('lr-ok');
   if (ok) {
     ok.disabled = false;
