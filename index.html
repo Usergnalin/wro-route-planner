@@ -44,6 +44,7 @@
       <button id="btn-zoom-out" class="icon-btn" title="Zoom out" aria-label="Zoom out"><i data-icon="zoom-out"></i></button>
       <button id="btn-zoom-in" class="icon-btn" title="Zoom in" aria-label="Zoom in"><i data-icon="zoom-in"></i></button>
       <button id="btn-fit" class="icon-btn" title="Fit to view (F)" aria-label="Fit to view"><i data-icon="fit"></i></button>
+      <button id="btn-mat-original" class="icon-btn" title="Show the mat photo as taken (O) - Config > Appearance mutes it" aria-label="Original mat photo" style="display:none"><i data-icon="image"></i></button>
     </div>
     <button id="btn-instr-toggle" class="pill-btn active" title="Show or hide the generated code panel"><i data-icon="code"></i><span>Code</span></button>
     <button id="btn-robot-config" class="pill-btn primary" title="Config: robot, code and parameters, display"><i data-icon="settings"></i><span>Config</span></button>
@@ -261,6 +262,12 @@
     <h4 class="modal-section">Geometry tabs</h4>
     <label class="field-row">Tabs on lines and curves <select id="display-tabs"><option value="on">Shown</option><option value="off">Hidden</option></select></label>
     <div class="hint">A small tab in the middle of every line and curve; where geometry overlaps they slide apart so each can be hovered and clicked.</div>
+    <h4 class="modal-section">Mat photo</h4>
+    <label class="field-row mat-row">Saturation <span class="mat-ctl"><input type="range" id="mat-saturation" min="0" max="100" step="1" value="100"><output id="mat-saturation-val">100%</output></span></label>
+    <label class="field-row mat-row">Contrast <span class="mat-ctl"><input type="range" id="mat-contrast" min="30" max="100" step="1" value="100"><output id="mat-contrast-val">100%</output></span></label>
+    <label class="field-row mat-row">Brightness <span class="mat-ctl"><input type="range" id="mat-brightness" min="20" max="150" step="1" value="100"><output id="mat-brightness-val">100%</output></span></label>
+    <div class="hint">Mute the mat so the geometry stands out: 100% is the photo as taken. Press <b>O</b> (or the photo button by Fit) to flip to the original for a moment. Saved with the project.</div>
+    <div class="btn-row"><button id="btn-mat-reset" class="pill-btn">Reset mat photo</button></div>
     <!-- Built by js/ui/colors-ui.js from RP.COLOR_DEFS -->
     <div id="color-settings"></div>
   </div>

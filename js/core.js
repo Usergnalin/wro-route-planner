@@ -278,6 +278,48 @@ RP.hoverActionId = null;   // route action list (moves, turns, checkpoints)
 // state. It has to survive being drawn over a bright photo of a
 // competition mat, so it stays close to opaque — much below this and the
 // preview simply is not visible on a light background.
+// ---- mat photo adjustment (Config > Appearance) -------------------------
+// A busy, colourful mat competes with the geometry drawn on it. These
+// mute it: saturation and contrast down, brightness down (or up), in
+// percent of the photo as taken. Drawn as fills over the photo with blend
+// modes (RP.drawMatAdjust) rather than as an adjusted copy - a mat photo
+// runs to ~170 Mpx, too big to copy, and blends cost next to nothing per
+// frame. Saved with the project; O (or the top-bar button) flips to the
+// photo as taken for a moment.
+RP.MAT_ADJUST_LIMITS = { saturation: [0, 100], contrast: [30, 100], brightness: [20, 150] };
+RP.matAdjust = { saturation: 100, contrast: 100, brightness: 100 };
+RP.matOriginal = false;
+
+RP.setMatAdjust = function(saved) {
+  Object.keys(RP.MAT_ADJUST_LIMITS).forEach(function(k) {
+    var lim = RP.MAT_ADJUST_LIMITS[k], v = saved ? Number(saved[k]) : 100;
+    RP.matAdjust[k] = isFinite(v) ? Math.max(lim[0], Math.min(lim[1], Math.round(v))) : 100;
+  });
+};
+RP.matAdjusted = function() {
+  var a = RP.matAdjust;
+  return a.saturation !== 100 || a.contrast !== 100 || a.brightness !== 100;
+};
+
+// Over the photo just drawn (image coordinates, w x h)
+RP.drawMatAdjust = function(ctx, w, h) {
+  if (RP.matOriginal || !RP.matAdjusted()) return;
+  var a = RP.matAdjust;
+  ctx.save();
+  function fill(mode, alpha, colour) {
+    if (alpha <= 0) return;
+    ctx.globalCompositeOperation = mode;
+    ctx.globalAlpha = Math.min(1, alpha);
+    ctx.fillStyle = colour;
+    ctx.fillRect(0, 0, w, h);
+  }
+  fill('saturation', 1 - a.saturation / 100, '#808080');     // a grey's saturation: none
+  fill('source-over', 1 - a.contrast / 100, '#808080');      // towards mid grey
+  if (a.brightness < 100) fill('source-over', 1 - a.brightness / 100, '#000000');
+  else fill('screen', (a.brightness - 100) / 100, '#ffffff');
+  ctx.restore();
+};
+
 // ---- gliding scroll ----------------------------------------------------
 // Lists scroll smoothly to a selection. A list rebuilt mid-glide (a second
 // refresh right after the first) puts its scroll back and would cut the

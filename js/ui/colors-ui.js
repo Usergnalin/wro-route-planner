@@ -60,3 +60,52 @@ RP.colorsChanged = function() {
   if (RP.refreshSketchUI && RP.sketch) RP.refreshSketchUI();
   else if (RP.render) RP.render();
 };
+
+// ---- Mat photo (Config > Appearance) ----------------------------------
+RP.syncMatAdjustControls = function() {
+  if (typeof document === 'undefined') return;
+  Object.keys(RP.MAT_ADJUST_LIMITS).forEach(function(k) {
+    var el = document.getElementById('mat-' + k), out = document.getElementById('mat-' + k + '-val');
+    if (el) el.value = RP.matAdjust[k];
+    if (out) out.textContent = RP.matAdjust[k] + '%';
+  });
+  // The flip button only means something while the photo is muted
+  var btn = document.getElementById('btn-mat-original');
+  if (btn) {
+    btn.style.display = RP.matAdjusted() ? '' : 'none';
+    btn.classList.toggle('active', RP.matOriginal);
+  }
+};
+
+RP.toggleMatOriginal = function() {
+  if (!RP.matAdjusted()) return;
+  RP.matOriginal = !RP.matOriginal;
+  RP.syncMatAdjustControls();
+  if (RP.render) RP.render();
+};
+
+RP.wireMatAdjust = function() {
+  if (typeof document === 'undefined') return;
+  Object.keys(RP.MAT_ADJUST_LIMITS).forEach(function(k) {
+    var el = document.getElementById('mat-' + k);
+    if (!el) return;
+    el.addEventListener('input', function() {
+      var v = {}; Object.keys(RP.matAdjust).forEach(function(q) { v[q] = RP.matAdjust[q]; });
+      v[k] = Number(el.value);
+      RP.setMatAdjust(v);
+      RP.matOriginal = false;            // moving a slider: see what it does
+      RP.syncMatAdjustControls();
+      if (RP.render) RP.render();
+    });
+  });
+  var reset = document.getElementById('btn-mat-reset');
+  if (reset) reset.addEventListener('click', function() {
+    RP.setMatAdjust(null);
+    RP.matOriginal = false;
+    RP.syncMatAdjustControls();
+    if (RP.render) RP.render();
+  });
+  var btn = document.getElementById('btn-mat-original');
+  if (btn) btn.addEventListener('click', RP.toggleMatOriginal);
+  RP.syncMatAdjustControls();
+};

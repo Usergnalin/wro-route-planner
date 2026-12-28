@@ -1,5 +1,20 @@
 # Changes — 2026-12-28
 
+## Mute the mat photo
+
+**Why:** on a busy, colourful mat the geometry competes with the photo.
+
+**Added:** Config > Appearance > Mat photo: **Saturation** (0-100%),
+**Contrast** (30-100%) and **Brightness** (20-150%) sliders, 100% being the
+photo as taken, in both modes. **O**, or the photo button by Fit (shown
+while the photo is muted), flips to the original for a moment. Saved with
+the project.
+
+Drawn as fills over the photo with blend modes (saturation, then grey,
+then black or screen-white; RP.drawMatAdjust in core.js) rather than as an
+adjusted copy: a mat photo runs to ~170 Mpx, too big to copy, and the
+fills cost ~1 ms a frame. That is also why contrast only goes down.
+
 ## Geometry panel: a column per group; an Obstacles group; constraint tiles; resizable split
 
 **Why:** the one long list (routes, then groups, then every line with its

@@ -1076,6 +1076,8 @@ RP.initEvents = function() {
     if (e.key === '+' || e.key === '=') { if (e.ctrlKey || e.metaKey) e.preventDefault(); RP.zoomAt(1.3); return; }
     if (e.key === '-') { if (e.ctrlKey || e.metaKey) e.preventDefault(); RP.zoomAt(0.77); return; }
     if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey) { RP.resetView(); return; }
+    // The mat photo as taken, while it's muted (Config > Appearance)
+    if ((e.key === 'o' || e.key === 'O') && !e.ctrlKey && !e.metaKey && RP.matAdjusted && RP.matAdjusted()) { RP.toggleMatOriginal(); return; }
 
     if (!e.ctrlKey && !e.metaKey) {
       var panStep = 30 / RP.scale;

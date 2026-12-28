@@ -266,6 +266,7 @@ All modules extend the shared `window.RP` namespace. `core.js` initializes the n
       after point, M switches straight / curve (tangent where they meet),
       right-click / Esc / Enter / double-click ends it, the first point
       closes it
+- [x] Mute the mat photo (saturation, contrast, brightness in Config > Appearance) so geometry stands out; **O** flips to the original
 - [x] Config dialog: **General** (robot start pose, drift, autosave), **Appearance** (badges, values, tabs, and every canvas colour as a hex code with a swatch), **Code & parameters** (Output page, then one page per movement)
 - [x] Less clutter: in Config > Appearance, **Badges** and **Values** each
       show Always, On hover or On select (saved with the project); every

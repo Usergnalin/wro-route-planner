@@ -28,6 +28,7 @@ RP.render = function() {
     ctx.translate(RP.offsetX, RP.offsetY);
     ctx.scale(RP.scale, RP.scale);
     ctx.drawImage(RP.img, 0, 0, RP.imgNaturalW, RP.imgNaturalH);
+    RP.drawMatAdjust(ctx, RP.imgNaturalW, RP.imgNaturalH);   // Config > Appearance
     ctx.restore();
   }
 

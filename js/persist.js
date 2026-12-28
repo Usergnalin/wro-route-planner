@@ -38,6 +38,7 @@ RP.projectData = function() {
     autosave: RP.autosaveOn,
     display: { badges: RP.display.badges, values: RP.display.values, tabs: RP.display.tabs },
     colors: Object.assign({}, RP.colors),
+    matAdjust: Object.assign({}, RP.matAdjust),
     nextIds: { wp: RP.nextWpId, seg: RP.nextSegId, route: RP.nextRouteId,
                action: RP.nextActionId },
     activeRouteId: RP.activeRouteId
@@ -129,6 +130,11 @@ RP.openProject = function(file, handle) {
         if (data.display) {
           RP.display = { badges: 'hover', values: 'hover', tabs: 'on' };
           if (RP.setDisplay) ['badges', 'values', 'tabs'].forEach(function(k) { RP.setDisplay(k, data.display[k]); });
+        }
+        if (data.matAdjust) {
+          RP.setMatAdjust(data.matAdjust);
+          RP.matOriginal = false;
+          if (RP.syncMatAdjustControls) RP.syncMatAdjustControls();
         }
         if (data.colors) {
           RP.setColors(data.colors);
