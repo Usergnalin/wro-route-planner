@@ -247,6 +247,11 @@
     <label class="field-row">Drift (mm per mm driven) <input type="number" id="robot-drift" value="0" min="0" max="1" step="0.005"></label>
     <div class="hint">Positional uncertainty gained per mm driven, reset per-axis by wall aligns and line traces. 0 turns the model off. Measure it on your own robot — a guessed number would inflate every warning.</div>
 
+    <h4 class="modal-section">Drawing</h4>
+    <label class="field-row">Line and curve <select id="draw-line-mode"><option value="drag">Drag from start to end</option><option value="click">Click the start, then the end</option></select></label>
+    <label class="field-row">Pan at the view's edge <select id="draw-edge-pan"><option value="on">While drawing</option><option value="off">Off</option></select></label>
+    <div class="hint">Click mode: a drag still works too, and Esc or right-click drops a line you started. Edge pan: while you draw or drag a point, the end you are placing stays inside the view, and bringing the cursor to an edge pans that way. Saved with the project.</div>
+
     <!-- Autosave (js/autosave.js), saved with the project -->
     <h4 class="modal-section">Autosave</h4>
     <label class="field-row">Save edits to the project file <select id="autosave-mode"><option value="on">Automatically</option><option value="off">Only when I save</option></select></label>
@@ -320,6 +325,7 @@
 <script src="js/ui/pick-tabs.js"></script>
 <script src="js/ui/colors-ui.js"></script>
 <script src="js/ui/dialogs.js"></script>
+<script src="js/ui/edge-pan.js"></script>
 <script src="js/ui/route-ui.js"></script>
 <script src="js/ui/params-ui.js"></script>
 <script src="js/ui/sim-ui.js"></script>

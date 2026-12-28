@@ -320,6 +320,18 @@ RP.drawMatAdjust = function(ctx, w, h) {
   ctx.restore();
 };
 
+// ---- drawing preferences (Config > General) ------------------------------
+// lineMode: how Line and Curve are drawn - 'drag' from one end to the other,
+// or 'click' the start, then the end. edgePan: while drawing (or dragging a
+// point) the end is held to the view, and nearing an edge pans that way
+// (js/ui/edge-pan.js). Saved with the project.
+RP.drawPrefs = { lineMode: 'drag', edgePan: true };
+RP.setDrawPrefs = function(saved) {
+  RP.drawPrefs.lineMode = saved && saved.lineMode === 'click' ? 'click' : 'drag';
+  RP.drawPrefs.edgePan = !(saved && saved.edgePan === false);
+  if (RP.syncDrawPrefControls) RP.syncDrawPrefControls();
+};
+
 // ---- gliding scroll ----------------------------------------------------
 // Lists scroll smoothly to a selection. A list rebuilt mid-glide (a second
 // refresh right after the first) puts its scroll back and would cut the
@@ -805,9 +817,10 @@ RP.setTool = function(tool) {
   // Update sidebar hint.
   var hint = document.getElementById('sidebar-tool-hint');
   if (hint) {
-    if (tool === 'construction') hint.textContent = 'Drag to draw a line · Esc / right-click / its button again cancels';
+    var clickMode = RP.drawPrefs && RP.drawPrefs.lineMode === 'click';
+    if (tool === 'construction') hint.textContent = (clickMode ? 'Click the start, then the end' : 'Drag to draw a line') + ' · Esc / right-click / its button again cancels';
     else if (tool === 'point') hint.textContent = 'Click to place a reference point · Esc / right-click / its button again cancels';
-    else if (tool === 'smooth') hint.textContent = 'Drag from one end to the other · between two line ends it joins them smoothly · Esc / right-click / its button again cancels';
+    else if (tool === 'smooth') hint.textContent = (clickMode ? 'Click one end, then the other' : 'Drag from one end to the other') + ' · between two line ends it joins them smoothly · Esc / right-click / its button again cancels';
     else if (tool === 'polyline') hint.textContent = 'Click point after point · M: straight / curve · right-click, Esc, Enter or its button again ends · click the first point to close';
     else if (tool === 'constrain') hint.textContent = 'Click to select · shift-click adds · drag points to move · drag empty space to pan · Del deletes';
   }

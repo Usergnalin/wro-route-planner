@@ -1226,6 +1226,7 @@ RP.wireConstraintPanel = function() {
   RP.syncDisplayControls();
   if (RP.renderColorSettings) RP.renderColorSettings();
   if (RP.wireMatAdjust) RP.wireMatAdjust();
+  if (RP.wireDrawPrefs) RP.wireDrawPrefs();
   var auto = document.getElementById('btn-auto-constrain');
   if (auto) {
     auto.addEventListener('click', function() {

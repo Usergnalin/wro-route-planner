@@ -1,5 +1,22 @@
 # Changes — 2026-12-28
 
+## Click-click lines; edge pan while drawing
+
+**Added** (Config > General > Drawing, saved with the project)
+- **Line and curve: Drag from start to end** (as before) **or Click the
+  start, then the end**. In click mode a drag still works (a release far
+  from the start ends it), and Esc or right-click drops a line you started.
+  The tool hints say which.
+- **Pan at the view's edge: While drawing / Off.** While drawing a line or
+  curve, a polyline, or dragging a point, the end being placed stays inside
+  the view, and bringing the cursor to an edge pans that way - faster the
+  nearer it is. Holding the button it also pans past the edge; without
+  (click-click, Polyline) only inside the edge band, so reaching for the
+  sidebar doesn't scroll the mat (js/ui/edge-pan.js). A browser can't hold
+  the cursor itself in without hiding it, so the drawn end is held instead.
+
+**Tests:** tests/sketch-ui.js (drawing preferences).
+
 ## The app's own dialogs, no more browser popups
 
 **Changed:** every browser alert / confirm / prompt is now the app's own

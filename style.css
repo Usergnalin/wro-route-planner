@@ -577,6 +577,7 @@ input.invalid,select.invalid{border-color:var(--bad)!important;background:var(--
 [data-tab-pane="appearance"] .field-row,[data-tab-pane="general"] .field-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0;max-width:420px}
 [data-tab-pane="appearance"] select{width:130px}
 #autosave-mode{width:160px}
+#draw-line-mode,#draw-edge-pan{width:220px}
 /* Colours: a hex code and a swatch of it */
 .color-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px;max-width:640px}
 .color-row{display:flex;align-items:center;gap:8px;margin:2px 0}

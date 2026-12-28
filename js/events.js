@@ -10,6 +10,52 @@ RP.initEvents = function() {
   // ======================================================================
   // MOUSE EVENTS
   // ======================================================================
+  // Line / curve drawing ends here: at the release of a drag, or the second
+  // click in click-click mode (RP.drawPrefs.lineMode). Too short: dropped.
+  function lineEnd(cx, cy) {
+    var pUp = RP.screenToImage(cx, cy);
+    var snapUp = RP.computeSnap(pUp.x, pUp.y, { kind: 'line-end', anchor: RP.lineDrawStart });
+    return snapUp || pUp;
+  }
+  function lineMovedFar(cx, cy) {
+    var p = lineEnd(cx, cy);
+    return RP.dist(RP.lineDrawStart.x, RP.lineDrawStart.y, p.x, p.y) > 2 / RP.scale;
+  }
+  function finishLine(cx, cy) {
+    var endPt = lineEnd(cx, cy);
+    var movedFar = lineMovedFar(cx, cy);
+    if ((RP.activeTool === 'construction' || RP.activeTool === 'smooth') && movedFar) {
+      var drawOpts = {
+        startSnap: RP.lineDrawStart.snap,
+        endSnap: (endPt && endPt.kind) ? endPt : null
+      };
+      var madeD;
+      if (RP.activeTool === 'smooth') {
+        RP.pushHistory('Draw curve');
+        madeD = RP.addConstructionSmooth(
+          RP.lineDrawStart.x, RP.lineDrawStart.y, endPt.x, endPt.y, drawOpts);
+        madeD = madeD && madeD.smooth;
+      } else {
+        RP.pushHistory('Draw construction line');
+        madeD = RP.addConstructionLine(
+          RP.lineDrawStart.x, RP.lineDrawStart.y, endPt.x, endPt.y, drawOpts);
+        madeD = madeD && madeD.line;
+      }
+      RP.lineDrawing = false;
+      RP.lineDrawStart = null;
+      RP.hoverSnapPoint = null;
+      wrap.classList.remove('drawing-route');
+      // One-shot, like FreeCAD: back to the default mode with it selected
+      RP.finishDrawing(madeD ? [madeD.id] : []);
+      return;
+    }
+    RP.lineDrawing = false;
+    RP.lineDrawStart = null;
+    RP.hoverSnapPoint = null;
+    wrap.classList.remove('drawing-route');
+    RP.render();
+  }
+
   wrap.addEventListener('mousedown', function(e) {
     if (e.button === 1) {
       e.preventDefault();
@@ -108,6 +154,11 @@ RP.initEvents = function() {
     // Curves are drawn by their ends, exactly like a line; the corner point
     // is then a normal sketch point you can drag or constrain.
     if (RP.activeTool === 'construction' || RP.activeTool === 'smooth') {
+      // Click-click drawing (Config > General): the second click ends it
+      if (RP.lineDrawing && RP.lineDrawStart && RP.drawPrefs.lineMode === 'click') {
+        finishLine(e.clientX, e.clientY);
+        return;
+      }
       var p2 = RP.screenToImage(e.clientX, e.clientY);
       var sC = RP.computeSnap(p2.x, p2.y, { kind: 'point' });
       var startC = sC || p2;
@@ -361,44 +412,12 @@ RP.initEvents = function() {
     }
 
 
-    // Finish line drawing
+    // Finish line drawing. Click-click mode: a release near the start is
+    // the first click, and the line waits for the second; one far from it
+    // was a drag, which ends it as usual.
     if (RP.lineDrawing && RP.lineDrawStart) {
-      var pUp = RP.screenToImage(e.clientX, e.clientY);
-      var snapUp = RP.computeSnap(pUp.x, pUp.y, { kind: 'line-end', anchor: RP.lineDrawStart });
-      var endPt = snapUp || pUp;
-      var movedFar = RP.dist(RP.lineDrawStart.x, RP.lineDrawStart.y, endPt.x, endPt.y) > 2 / RP.scale;
-
-      if ((RP.activeTool === 'construction' || RP.activeTool === 'smooth') && movedFar) {
-        var drawOpts = {
-          startSnap: RP.lineDrawStart.snap,
-          endSnap: (endPt && endPt.kind) ? endPt : null
-        };
-        var madeD;
-        if (RP.activeTool === 'smooth') {
-          RP.pushHistory('Draw curve');
-          madeD = RP.addConstructionSmooth(
-            RP.lineDrawStart.x, RP.lineDrawStart.y, endPt.x, endPt.y, drawOpts);
-          madeD = madeD && madeD.smooth;
-        } else {
-          RP.pushHistory('Draw construction line');
-          madeD = RP.addConstructionLine(
-            RP.lineDrawStart.x, RP.lineDrawStart.y, endPt.x, endPt.y, drawOpts);
-          madeD = madeD && madeD.line;
-        }
-        RP.lineDrawing = false;
-        RP.lineDrawStart = null;
-        RP.hoverSnapPoint = null;
-        wrap.classList.remove('drawing-route');
-        // One-shot, like FreeCAD: back to the default mode with it selected
-        RP.finishDrawing(madeD ? [madeD.id] : []);
-        return;
-      }
-
-      RP.lineDrawing = false;
-      RP.lineDrawStart = null;
-      RP.hoverSnapPoint = null;
-      wrap.classList.remove('drawing-route');
-      RP.render();
+      if (RP.drawPrefs.lineMode === 'click' && !lineMovedFar(e.clientX, e.clientY)) return;
+      finishLine(e.clientX, e.clientY);
       return;
     }
 

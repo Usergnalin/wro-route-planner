@@ -587,4 +587,13 @@ check('colours: hex codes, defaults for anything missing or invalid, used for th
   assert(RP.colors.geoUnder === '#ffffff', 'reset');
 });
 
+check('drawing preferences: line mode and edge pan, saved with the project, unknown values fall back', () => {
+  const RP = fresh();
+  assert(RP.drawPrefs.lineMode === 'drag' && RP.drawPrefs.edgePan === true, 'defaults');
+  RP.setDrawPrefs({ lineMode: 'click', edgePan: false });
+  assert(RP.projectData().drawing.lineMode === 'click' && RP.projectData().drawing.edgePan === false, 'saved');
+  RP.setDrawPrefs({ lineMode: 'zigzag' });
+  assert(RP.drawPrefs.lineMode === 'drag' && RP.drawPrefs.edgePan === true, 'fallbacks');
+});
+
 if (!report()) process.exitCode = 1;
