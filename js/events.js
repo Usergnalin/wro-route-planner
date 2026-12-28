@@ -891,10 +891,11 @@ RP.initEvents = function() {
   if (RP.dom.btnClearAll) {
     RP.dom.btnClearAll.addEventListener('click', function() {
       if (!confirm('Clear all lines, routes, calibration, robot config, and code templates?' +
-                   (RP.projectFile() ? '\n\n' + RP.projectFile().name + ' is kept as it is; this becomes a new project.' : ''))) return;
+                   (RP.projectFile() ? '\n\n' + RP.projectFile().name + ' is kept' + (RP.isDirty() && !RP.willAutosave() ? ' as you last saved it' : '') +
+                    '; this becomes a new project.' : ''))) return;
       // Finish saving, then let go of the file: autosaving an empty project
       // over it would turn an undoable clear into a permanent one.
-      var closing = RP.projectFile();
+      var closing = RP.willAutosave() && RP.projectFile();
       if (closing) RP.flushSave().then(function(ok) {
         if (!ok) alert('Your last changes could not be saved to ' + closing.name + '. Press Ctrl+Z to undo the clear.');
       });

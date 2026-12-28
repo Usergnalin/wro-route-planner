@@ -35,6 +35,7 @@ RP.projectData = function() {
     routes: RP.serializeRoutes(),
     robotConfig: RP.robotConfig,
     codeConfig: RP.codeConfig,
+    autosave: RP.autosaveOn,
     display: { badges: RP.display.badges, values: RP.display.values, tabs: RP.display.tabs },
     nextIds: { wp: RP.nextWpId, seg: RP.nextSegId, route: RP.nextRouteId,
                action: RP.nextActionId },
@@ -128,6 +129,7 @@ RP.openProject = function(file, handle) {
           RP.display = { badges: 'hover', values: 'hover', tabs: 'on' };
           if (RP.setDisplay) ['badges', 'values', 'tabs'].forEach(function(k) { RP.setDisplay(k, data.display[k]); });
         }
+        RP.setAutosave(data.autosave !== false);   // absent in older files: on
         RP.ensureCodeConfig();  // backfill any fields missing from old saves
         RP.setRobotOverlay(false);
         RP.undoStack = [];
@@ -169,7 +171,7 @@ RP.openImage = function(dataUrl) {
   if (!RP.img) {                       // a robot drawn before any photo
     return RP.replacePhoto(dataUrl).then(function() { return 'replace'; });
   }
-  var unsaved = RP.isDirty() && !RP.projectFile();
+  var unsaved = RP.isDirty() && !RP.willAutosave();
   return RP.openChoiceDialog({
     title: 'Use this image for…',
     choices: [
@@ -222,6 +224,7 @@ RP.loadImageFromDataUrl = function(dataUrl) {
   loaded.onerror = function() { alert('That image could not be read.'); };
   loaded.onload = function() {
     RP.setProjectFile(null);           // the old project keeps its file
+    RP.setAutosave(true);
     RP.img = loaded;
     RP.imgDataUrl = dataUrl;
     RP.imgNaturalW = loaded.naturalWidth || loaded.width;

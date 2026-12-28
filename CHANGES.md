@@ -12,6 +12,8 @@ history included.
   2-3 s after you stop, at least every 10 s while you don't). Opening a
   project does the same for the file you opened. Still nothing in browser
   storage, so after a reload you open the file again.
+- **Config > Saving** turns autosave off for a project; then only an explicit
+  save writes, and leaving with changes asks first.
 - A **save status** chip in the top bar; click it to save.
   **Ctrl+S** saves, **Ctrl+Shift+S** / File > Save as picks a new file.
 - A warning before leaving the page, or opening another project, with

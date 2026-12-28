@@ -222,6 +222,7 @@
       <button class="modal-tab active" data-tab-target="robot" role="tab" aria-selected="true"><i data-icon="robot"></i><span>Robot</span></button>
       <button class="modal-tab" data-tab-target="code" role="tab" aria-selected="false"><i data-icon="code"></i><span>Code &amp; parameters</span></button>
       <button class="modal-tab" data-tab-target="display" role="tab" aria-selected="false"><i data-icon="eye"></i><span>Display</span></button>
+      <button class="modal-tab" data-tab-target="saving" role="tab" aria-selected="false"><i data-icon="save"></i><span>Saving</span></button>
     </div>
     <button id="btn-robot-close" class="icon-btn" title="Close (Esc)" aria-label="Close"><i data-icon="close"></i></button>
   </div>
@@ -254,6 +255,13 @@
     <h4 class="modal-section">Geometry tabs</h4>
     <label class="field-row">Tabs on lines and curves <select id="display-tabs"><option value="on">Shown</option><option value="off">Hidden</option></select></label>
     <div class="hint">A small tab in the middle of every line and curve; where geometry overlaps they slide apart so each can be hovered and clicked.</div>
+  </div>
+
+  <!-- Autosave (js/autosave.js), saved with the project -->
+  <div data-tab-pane="saving" class="hidden">
+    <h4 class="modal-section">Autosave</h4>
+    <label class="field-row">Save edits to the project file <select id="autosave-mode"><option value="on">Automatically</option><option value="off">Only when I save</option></select></label>
+    <div class="hint" id="autosave-hint">Automatically: a few seconds after each edit, once the project has a file. Only when I save: nothing is written until Ctrl+S. Saved with the project.</div>
   </div>
 
   <!-- Built by js/ui/params-ui.js: General, then one page per movement. -->

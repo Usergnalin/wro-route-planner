@@ -323,7 +323,7 @@ All modules extend the shared `window.RP` namespace. `core.js` initializes the n
 ### Persistence
 - [x] Save/Open projects as `.json` files (includes image, routes, calibration, config)
 - [x] **Autosave to the same file** in Chrome and Edge, once saved or opened (Ctrl+S); other
-      browsers download a copy. Warns before leaving with unsaved changes
+      browsers download a copy. Can be turned off per project in Config > Saving. Warns before leaving with unsaved changes
 - [x] **Replace the mat photo** without losing the project (open or drop an image)
 - [x] Undo/Redo (80 levels, covers all mutations)
 

@@ -34,6 +34,17 @@ var RP = window.RP || {};
 
   RP.projectName = null;
 
+  // Config > Saving. Off: the file is written only by an explicit save, so
+  // nothing here may quietly write "just this once" either.
+  RP.autosaveOn = true;
+  RP.setAutosave = function(on) {
+    RP.autosaveOn = !!on;
+    var el = document.getElementById('autosave-mode');
+    if (el) el.value = RP.autosaveOn ? 'on' : 'off';
+    RP.updateSaveStatus();
+  };
+  RP.willAutosave = function() { return !!file && RP.autosaveOn; };
+
   RP.canSaveInPlace = function() {
     return typeof window.showSaveFilePicker === 'function' &&
            typeof window.showOpenFilePicker === 'function';
@@ -116,10 +127,10 @@ var RP = window.RP || {};
   }
 
   // Get any changes into the file before the project is replaced.
-  // Resolves to false when they could not be written.
+  // Resolves to false when they were not: no file, autosave off, or failed.
   RP.flushSave = function() {
     if (!RP.isDirty()) return writing || Promise.resolve(true);
-    if (!file) return Promise.resolve(false);
+    if (!RP.willAutosave()) return Promise.resolve(false);
     return write(false);
   };
 
@@ -140,7 +151,7 @@ var RP = window.RP || {};
     var settled = lastSeen && same(now, lastSeen);
     lastSeen = now;
     RP.updateSaveStatus(true);
-    if (!file || writing || link.problem === 'permission' || link.problem === 'conflict') return;
+    if (!RP.willAutosave() || writing || link.problem === 'permission' || link.problem === 'conflict') return;
     if (link.problem === 'error' && Date.now() < link.retryAt) return;
     if (settled || Date.now() - dirtySince > MAX_WAIT_MS) return write(false);
   };
@@ -244,10 +255,14 @@ var RP = window.RP || {};
       return dirty ? { text: 'Unsaved changes', tone: 'warn', title: 'Click to download a copy (Ctrl+S)' }
                    : { text: savedOnce ? 'Saved' : '', tone: 'ok', title: 'This browser cannot autosave to a file; Chrome and Edge can' };
     }
-    if (!file) return { text: 'Not saved', tone: 'warn', title: 'Click to choose a file; it autosaves from then on (Ctrl+S)' };
-    if (link.problem === 'permission') return { text: 'Autosave off', tone: 'warn', title: 'Click to let the planner write to ' + file.name };
+    if (!file) return { text: 'Not saved', tone: 'warn', title: 'Click to choose a file' + (RP.autosaveOn ? '; it autosaves from then on' : '') + ' (Ctrl+S)' };
+    if (link.problem === 'permission') return { text: 'Allow autosave', tone: 'warn', title: 'Click to let the planner write to ' + file.name };
     if (link.problem === 'conflict') return { text: 'File changed elsewhere', tone: 'bad', title: 'Autosave is paused. Click to choose what to do' };
-    if (link.problem === 'error') return { text: 'Save failed', tone: 'bad', title: 'Could not write to ' + file.name + '. Retrying; click to try now' };
+    if (link.problem === 'error') return { text: 'Save failed', tone: 'bad', title: 'Could not write to ' + file.name + '. Click to try again' };
+    if (!RP.autosaveOn && !writing) {
+      return dirty ? { text: 'Unsaved changes', tone: 'warn', title: 'Autosave is off. Click to save to ' + file.name + ' (Ctrl+S)' }
+                   : { text: 'Saved', tone: 'ok', title: file.name + ' · autosave is off' };
+    }
     if (writing || dirty) return { text: 'Saving…', tone: '', title: file.name };
     return { text: 'Saved', tone: 'ok', title: 'Autosaving to ' + file.name };
   };
@@ -290,6 +305,15 @@ var RP = window.RP || {};
     }, true);
     var chip = document.getElementById('save-status');
     if (chip) chip.addEventListener('click', function() { RP.saveProject(); });
+    var mode = document.getElementById('autosave-mode');
+    if (mode) {
+      mode.addEventListener('change', function() { RP.setAutosave(mode.value === 'on'); });
+      if (!RP.canSaveInPlace()) {
+        mode.disabled = true;
+        document.getElementById('autosave-hint').textContent =
+          'This browser cannot write to a file you choose. Chrome and Edge can.';
+      }
+    }
     RP.markSaved();
     setInterval(RP.autosaveTick, TICK_MS);
   };

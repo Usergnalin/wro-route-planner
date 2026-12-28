@@ -158,7 +158,33 @@ test('without write permission it asks for a click', async () => {
   ctx.disk.fail = 'NotAllowedError';
   RP.addConstructionLine(100, 300, 500, 300);
   await settle(RP);
-  assert(RP.saveStatus().text === 'Autosave off', RP.saveStatus().text);
+  assert(RP.saveStatus().text === 'Allow autosave', RP.saveStatus().text);
+});
+
+test('switched off, only an explicit save writes', async () => {
+  const { ctx, RP } = await savedProject();
+  RP.setAutosave(false);
+  RP.addConstructionLine(100, 300, 500, 300);
+  await settle(RP);
+  assert(ctx.disk.writes === 1 && RP.saveStatus().text === 'Unsaved changes', 'autosaved anyway');
+
+  // Leaving the project must ask rather than write behind the user's back.
+  ctx.answer = null;
+  await RP.pickProject();
+  assert(ctx.disk.writes === 1 && ctx.asked.length === 1, 'opening another project');
+  await RP.openImage('other-800x600');
+  assert(/unsaved/.test(ctx.asked[1].choices[1].hint), 'new project should warn');
+
+  assert(await RP.saveProject() && lineCount(ctx.disk.text) === 2, 'Ctrl+S still saves');
+  const t = fresh();
+  await t.RP.openProject({ text: ctx.disk.text });
+  assert(t.RP.autosaveOn === false, 'the setting travels with the project');
+  t.RP.loadImageFromDataUrl('other-800x600');
+  assert(t.RP.autosaveOn, 'a new project starts with it on');
+
+  RP.setAutosave(true);
+  await settle(RP);
+  assert(JSON.parse(ctx.disk.text).autosave === true, 'back on');
 });
 
 test('a new project never touches the old one\'s file', async () => {
