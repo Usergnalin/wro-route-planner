@@ -423,86 +423,134 @@ RP.POINT_ROLE = 'point';
 // one its own free ends to edit.
 RP.REFERENCE_ROLE = 'reference';
 RP.REFERENCE_GROUP_NAME = 'Mat lines';
+RP.REFERENCE_EDGE_GROUP_NAME = 'Mat line edges';
 
-RP.referenceGroup = function() {
-  for (var i = 0; i < RP.groups.length; i++) if (RP.groups[i].isReference) return RP.groups[i];
-  var g = RP.addGroup(RP.REFERENCE_GROUP_NAME);
+// The group for centres ('centre') or ink outlines ('edge')
+RP.referenceGroup = function(kind) {
+  var edge = kind === 'edge';
+  for (var i = 0; i < RP.groups.length; i++) {
+    var g0 = RP.groups[i];
+    if (g0.isReference && !!g0.isReferenceEdge === edge) return g0;
+  }
+  var g = RP.addGroup(edge ? RP.REFERENCE_EDGE_GROUP_NAME : RP.REFERENCE_GROUP_NAME);
   g.isReference = true;
+  if (edge) g.isReferenceEdge = true;
   return g;
 };
 
-// segs: [{ x1, y1, x2, y2, width? }] in project coordinates. Ends that
-// coincide (within `join` px) share one locked point, so junctions are
-// one point. Returns the new line ids. The caller pushes the undo step.
-RP.addReferenceLines = function(segs, opts) {
+// What the list says about a piece that isn't a plain black line
+function referenceNote(q) {
+  if (q.bridge) return 'no line here: ' + q.colour + ' square';
+  var out = [];
+  if (q.colour && q.colour !== 'black') out.push(q.colour);
+  if (q.width > 35) out.push(Math.round(q.width) + ' mm wide');
+  if (q.noWhite) out.push('no white beside it');
+  return out.length ? out.join(', ') : null;
+}
+
+// Mat lines as the detector gives them (js/vision/line-detect.js), in
+// project coordinates: { type: 'line' | 'arc', a, b, v (arc corner), width
+// (mm), colour, bridge, noWhite }. Pieces that meet share the same point
+// OBJECT, and get one sketch point there. Arcs become curves (ramp 0).
+// kind: 'centre' (what a line follower drives along) or 'edge' (the ink's
+// outline). -> the new entity ids. The caller pushes the undo step.
+RP.addReferenceLines = function(items, kind, opts) {
   opts = opts || {};
-  var sk = RP.ensureSketch(), join = opts.join != null ? opts.join : 0.5;
-  var g = RP.referenceGroup(), made = [], pts = [];
-  // existing mat points too, so new lines join the ones already there
-  RP.Sketch.entityIds(sk).forEach(function(id) { var q = sk.entities[id]; if (q && q.type === 'point' && q.locked) pts.push(q); });
-  function pointAt(x, y) {
-    for (var i = 0; i < pts.length; i++) if (Math.hypot(pts[i].x - x, pts[i].y - y) <= join) return pts[i];
-    var p = RP.Sketch.addPoint(sk, x, y);
-    p.locked = true;
-    pts.push(p);
-    return p;
+  kind = kind === 'edge' ? 'edge' : 'centre';
+  var sk = RP.ensureSketch(), g = RP.referenceGroup(kind), made = [];
+  var byObj = typeof Map !== 'undefined' ? new Map() : null, pool = opts.pool || [];
+  function pointFor(p) {
+    if (byObj && byObj.has(p)) return byObj.get(p);
+    var id = null;
+    // an old mat point in the same place (detecting again), not yet taken
+    for (var k = 0; k < pool.length && id == null; k++) {
+      var q = pool[k], e = sk.entities[q.id];
+      if (!q.taken && e && Math.hypot(e.x - p.x, e.y - p.y) < (opts.tol || 1)) { q.taken = true; id = q.id; e.x = p.x; e.y = p.y; }
+    }
+    if (id == null) id = RP.Sketch.addPoint(sk, p.x, p.y).id;
+    sk.entities[id].locked = true;
+    if (byObj) byObj.set(p, id);
+    return id;
   }
-  segs.forEach(function(s) {
-    var a = pointAt(s.x1, s.y1), b = pointAt(s.x2, s.y2);
+  items.forEach(function(q) {
+    var a = pointFor(q.a), b = pointFor(q.b);
     if (a === b) return;
-    var line = RP.Sketch.addLine(sk, a.id, b.id);
-    RP.constructionMeta[line.id] = { label: null, visible: true, group: g.id, role: RP.REFERENCE_ROLE,
-                                     width: s.width != null ? s.width : null };
-    made.push(line.id);
+    var ent;
+    if (q.type === 'arc' && q.v) {
+      var v = RP.Sketch.addPoint(sk, q.v.x, q.v.y);
+      v.locked = true;
+      ent = RP.Sketch.addSmooth(sk, a, v.id, b, 0);
+    } else ent = RP.Sketch.addLine(sk, a, b);
+    RP.constructionMeta[ent.id] = { label: kind === 'centre' ? referenceNote(q) : null, visible: true, group: g.id,
+                                    role: RP.REFERENCE_ROLE, refKind: kind,
+                                    width: q.width != null ? q.width : null, colour: q.colour || null, bridge: !!q.bridge };
+    made.push(ent.id);
   });
   RP.rebuildLines();
   return made;
 };
 
-// Detecting again: segs replace the mat lines there are. A line found again
-// (both ends within `tol`) keeps its id and its points, moved to where the
-// photo now puts them, so constraints and routes on it carry on. An old
-// line not found again goes - unless a constraint or the route uses it;
-// then it stays. -> { added, kept, removed, inUse }
-RP.replaceReferenceLines = function(segs, tol) {
+// Detecting again: found = { centres, edges } replaces the mat lines there
+// are. A piece found again (same kind, both ends within `tol`) keeps its id
+// and points, moved to where the photo now puts them, so constraints and the
+// route on it carry on. An old piece not found again goes - unless a
+// constraint or the route uses it; then it stays.
+// -> { added, kept, removed, inUse }
+RP.replaceReferenceLines = function(found, tol) {
   var sk = RP.ensureSketch();
   tol = tol != null ? tol : 15 * ((RP.calibration && RP.calibration.pixelsPerMm) || 1);
-  var old = RP.Sketch.entityIds(sk).filter(function(id) { return RP.isReferenceLine(id) && sk.entities[id].type === 'line'; });
-  var used = {}, fresh = [], kept = 0;
-  segs.forEach(function(q) {
-    var best = null, bd = Infinity;
-    old.forEach(function(id) {
-      if (used[id]) return;
-      var e = sk.entities[id], a = sk.entities[e.p1], b = sk.entities[e.p2];
-      var d1 = Math.max(Math.hypot(a.x - q.x1, a.y - q.y1), Math.hypot(b.x - q.x2, b.y - q.y2));
-      var d2 = Math.max(Math.hypot(a.x - q.x2, a.y - q.y2), Math.hypot(b.x - q.x1, b.y - q.y1));
-      var d = Math.min(d1, d2);
-      if (d < tol && d < bd) { bd = d; best = { id: id, flip: d2 < d1 }; }
-    });
-    if (!best) { fresh.push(q); return; }
-    used[best.id] = true; kept++;
-    var e2 = sk.entities[best.id], pa = sk.entities[e2.p1], pb = sk.entities[e2.p2];
-    if (best.flip) { pa.x = q.x2; pa.y = q.y2; pb.x = q.x1; pb.y = q.y1; }
-    else { pa.x = q.x1; pa.y = q.y1; pb.x = q.x2; pb.y = q.y2; }
-    if (q.width != null) RP.constructionMeta[best.id].width = q.width;
-  });
-  var removed = 0, inUse = 0;
+  var res = { added: 0, kept: 0, removed: 0, inUse: 0 };
   var routeIds = {};
   (RP.routes || []).forEach(function(r) { (r.actions || []).forEach(function(a) { if (a.entityId != null) routeIds[a.entityId] = true; }); });
-  old.forEach(function(id) {
-    if (used[id]) return;
-    var e = sk.entities[id], refs = [id, e.p1, e.p2];
-    var constrained = RP.Sketch.constraintIds(sk).some(function(cid) {
-      return sk.constraints[cid].refs.some(function(r) { return refs.indexOf(r) >= 0; });
+  ['centre', 'edge'].forEach(function(kind) {
+    var list = (kind === 'edge' ? found.edges : found.centres) || [];
+    var old = RP.Sketch.entityIds(sk).filter(function(id) {
+      var m = RP.constructionMeta[id];
+      return m && m.role === RP.REFERENCE_ROLE && (m.refKind || 'centre') === kind;
     });
-    if (constrained || routeIds[id]) { inUse++; return; }
-    RP.Sketch.removeEntity(sk, id);
-    delete RP.constructionMeta[id];
-    removed++;
+    var used = {}, fresh = [], movedPts = {};
+    list.forEach(function(q) {
+      var best = null, bd = Infinity, type = q.type === 'arc' ? 'smooth' : 'line';
+      old.forEach(function(id) {
+        var e = sk.entities[id];
+        if (used[id] || !e || e.type !== type) return;
+        var A = sk.entities[e.p1], B = sk.entities[e.p2];
+        var d1 = Math.max(Math.hypot(A.x - q.a.x, A.y - q.a.y), Math.hypot(B.x - q.b.x, B.y - q.b.y));
+        var d2 = Math.max(Math.hypot(A.x - q.b.x, A.y - q.b.y), Math.hypot(B.x - q.a.x, B.y - q.a.y));
+        var d = Math.min(d1, d2);
+        if (d < tol && d < bd) { bd = d; best = { id: id, flip: d2 < d1 }; }
+      });
+      if (!best) { fresh.push(q); return; }
+      used[best.id] = true; res.kept++;
+      var e2 = sk.entities[best.id];
+      var pa = best.flip ? q.b : q.a, pb = best.flip ? q.a : q.b;
+      [[e2.p1, pa], [e2.p2, pb]].forEach(function(pp) { var P = sk.entities[pp[0]]; P.x = pp[1].x; P.y = pp[1].y; movedPts[pp[0]] = true; });
+      if (e2.type === 'smooth' && q.v) { var V = sk.entities[e2.vertex]; V.x = q.v.x; V.y = q.v.y; }
+      var m2 = RP.constructionMeta[best.id];
+      m2.width = q.width != null ? q.width : m2.width;
+      m2.colour = q.colour || m2.colour;
+      if (kind === 'centre') m2.label = referenceNote(q);
+    });
+    old.forEach(function(id) {
+      if (used[id]) return;
+      var e = sk.entities[id], refs = [id].concat(RP.Sketch.pointsOf(sk, id));
+      var constrained = RP.Sketch.constraintIds(sk).some(function(cid) {
+        return sk.constraints[cid].refs.some(function(r) { return refs.indexOf(r) >= 0; });
+      });
+      if (constrained || routeIds[id]) { res.inUse++; return; }
+      var ends = RP.Sketch.pointsOf(sk, id);
+      RP.Sketch.removeEntity(sk, id);
+      delete RP.constructionMeta[id];
+      ends.forEach(function(pid) { if (sk.entities[pid] && RP.sketchPointInUse && !RP.sketchPointInUse(sk, pid)) RP.Sketch.removeEntity(sk, pid); });
+      res.removed++;
+    });
+    // New pieces join the old points they land on (the kept pieces' ends)
+    var pool = Object.keys(movedPts).map(function(pid) { return { id: Number(pid), taken: false }; });
+    res.added += RP.addReferenceLines(fresh, kind, { pool: pool, tol: Math.max(1, tol / 10) }).length;
   });
-  var added = RP.addReferenceLines(fresh, { join: Math.max(1, tol / 6) }).length;
   RP.solveSketch();
-  return { added: added, kept: kept, removed: removed, inUse: inUse };
+  if (RP.rebuildRouteViews) RP.rebuildRouteViews();
+  return res;
 };
 
 RP.isReferenceLine = function(id) {
@@ -516,12 +564,16 @@ RP.isReferenceLine = function(id) {
 // driving it keep driving it. Moves to the current group.
 RP.convertReferenceLine = function(id) {
   var sk = RP.ensureSketch(), e = sk.entities[id], m = RP.constructionMeta[id];
-  if (!e || e.type !== 'line' || !RP.isReferenceLine(id)) return false;
-  var a = sk.entities[e.p1], b = sk.entities[e.p2];
-  var na = RP.Sketch.addPoint(sk, a.x, a.y), nb = RP.Sketch.addPoint(sk, b.x, b.y);
-  e.p1 = na.id; e.p2 = nb.id;
-  // Ends no longer used by any line or constraint go
-  [a.id, b.id].forEach(function(pid) {
+  if (!e || (e.type !== 'line' && e.type !== 'smooth') || !RP.isReferenceLine(id)) return false;
+  var olds = RP.Sketch.pointsOf(sk, id);
+  // Every defining point (ends, and a curve's corner points) gets a free copy
+  ['p1', 'p2', 'vertex', 'vertex2'].forEach(function(k) {
+    if (e[k] == null) return;
+    var q = sk.entities[e[k]];
+    e[k] = RP.Sketch.addPoint(sk, q.x, q.y).id;
+  });
+  // Old points no longer used by any line or constraint go
+  olds.forEach(function(pid) {
     var used = RP.Sketch.entityIds(sk).some(function(oid) {
       var o = sk.entities[oid];
       return o && o.type !== 'point' && RP.Sketch.pointsOf(sk, oid).indexOf(pid) >= 0;

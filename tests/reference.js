@@ -24,9 +24,12 @@ function fresh() {
   RP.redoStack = [];
   return RP;
 }
+// A straight piece as the detector gives one (points are objects; pieces
+// that meet share the same object)
+const L = (x1, y1, x2, y2, extra) => Object.assign({ type: 'line', a: { x: x1, y: y1 }, b: { x: x2, y: y2 } }, extra || {});
 const grid = (n) => {
   const segs = [];
-  for (let i = 0; i < n; i++) segs.push({ x1: 50 + (i % 30) * 120, y1: 50 + Math.floor(i / 30) * 100, x2: 150 + (i % 30) * 120, y2: 90 + Math.floor(i / 30) * 100, width: 6 });
+  for (let i = 0; i < n; i++) segs.push(L(50 + (i % 30) * 120, 50 + Math.floor(i / 30) * 100, 150 + (i % 30) * 120, 90 + Math.floor(i / 30) * 100, { width: 20 }));
   return segs;
 };
 
@@ -39,20 +42,27 @@ check('reference points are not unknowns: 400 mat lines cost the solve nothing',
   assert(res.n === 4, 'only the drawn line\'s 4 coordinates are unknowns, got ' + res.n);
   assert(res.dof === 4 && res.status === 'under', res.status + ' ' + res.dof);
   assert(ms < 50, 'took ' + ms + ' ms');
-  assert(RP.constructionMeta[ids[0]].width === 6, 'measured width kept');
+  assert(RP.constructionMeta[ids[0]].width === 20, 'measured width kept');
   assert(RP.findGroup(RP.constructionMeta[ids[0]].group).name === 'Mat lines', 'in their own group');
 });
 
-check('ends that meet share one point (junctions)', () => {
-  const RP = fresh();
-  const ids = RP.addReferenceLines([{ x1: 0, y1: 0, x2: 100, y2: 0 }, { x1: 100.2, y1: 0.1, x2: 100, y2: 100 }]);
-  const a = RP.sketch.entities[ids[0]], b = RP.sketch.entities[ids[1]];
-  assert(a.p2 === b.p1, 'one shared point');
+check('pieces that meet share one point; arcs become curves; edges go in their own group', () => {
+  const RP = fresh(), sk = RP.sketch;
+  const j = { x: 100, y: 0 };
+  const ids = RP.addReferenceLines([{ type: 'line', a: { x: 0, y: 0 }, b: j }, { type: 'line', a: j, b: { x: 100, y: 100 } },
+                                    { type: 'arc', a: j, v: { x: 200, y: 0 }, b: { x: 200, y: 100 }, colour: 'red', width: 20 }]);
+  const a = sk.entities[ids[0]], b = sk.entities[ids[1]], c = sk.entities[ids[2]];
+  assert(a.p2 === b.p1 && b.p1 === c.p1, 'one shared point for all three');
+  assert(c.type === 'smooth' && sk.entities[c.vertex].locked, 'the arc is a curve with a locked corner point');
+  assert(/red/.test(RP.constructionMeta[ids[2]].label || ''), 'its colour noted');
+  const e = RP.addReferenceLines([L(0, 10, 100, 10)], 'edge');
+  assert(RP.findGroup(RP.constructionMeta[e[0]].group).name === 'Mat line edges', 'edges in their own group');
+  assert(RP.Sketch.solve(sk).n === 0, 'nothing to solve');
 });
 
 check('constrain drawn geometry to a reference line; refuse constraints between references only', () => {
   const RP = fresh(), S = RP.Sketch, sk = RP.sketch;
-  const [r1, r2] = RP.addReferenceLines([{ x1: 0, y1: 0, x2: 200, y2: 0 }, { x1: 0, y1: 100, x2: 200, y2: 100 }]);
+  const [r1, r2] = RP.addReferenceLines([L(0, 0, 200, 0), L(0, 100, 200, 100)]);
   const d = RP.addConstructionLine(10, 30, 120, 60);
   S.addConstraint(sk, 'coincident', [d.line.p1, sk.entities[r1].p1]);
   S.addConstraint(sk, 'point_on_line', [d.line.p2, r2]);
@@ -70,7 +80,7 @@ check('constrain drawn geometry to a reference line; refuse constraints between 
 
 check('a reference point does not drag; drawings on the same mat line stay separate components', () => {
   const RP = fresh(), S = RP.Sketch, sk = RP.sketch;
-  const [r] = RP.addReferenceLines([{ x1: 0, y1: 0, x2: 1000, y2: 0 }]);
+  const [r] = RP.addReferenceLines([L(0, 0, 1000, 0)]);
   const a = RP.addConstructionLine(100, 50, 200, 80), b = RP.addConstructionLine(700, 50, 800, 80);
   S.addConstraint(sk, 'point_on_line', [a.line.p1, r]);
   S.addConstraint(sk, 'point_on_line', [b.line.p1, r]);
@@ -88,7 +98,8 @@ check('a reference point does not drag; drawings on the same mat line stay separ
 
 check('convert to a normal line: free ends where it was, same id, constraints to the mat stay', () => {
   const RP = fresh(), S = RP.Sketch, sk = RP.sketch;
-  const [r1, r2] = RP.addReferenceLines([{ x1: 0, y1: 0, x2: 200, y2: 0 }, { x1: 200, y1: 0, x2: 200, y2: 200 }]);
+  const k = { x: 200, y: 0 };
+  const [r1, r2] = RP.addReferenceLines([{ type: 'line', a: { x: 0, y: 0 }, b: k }, { type: 'line', a: k, b: { x: 200, y: 200 } }]);
   const d = RP.addConstructionLine(195, 10, 100, 100);
   S.addConstraint(sk, 'coincident', [d.line.p1, sk.entities[r1].p2]);
   RP.solveSketch();
@@ -105,7 +116,7 @@ check('convert to a normal line: free ends where it was, same id, constraints to
 
 check('locked survives saving, and an undo', () => {
   const RP = fresh();
-  const [r] = RP.addReferenceLines([{ x1: 0, y1: 0, x2: 100, y2: 0 }]);
+  const [r] = RP.addReferenceLines([L(0, 0, 100, 0)]);
   const data = JSON.parse(JSON.stringify(RP.projectData()));
   const pts = Object.values(data.sketch.entities).filter(e => e.type === 'point');
   assert(pts.length === 2 && pts.every(p => p.locked === true), 'in the file');
@@ -117,12 +128,12 @@ check('locked survives saving, and an undo', () => {
 
 check('detecting again: found again keeps its id (and moves); unused old ones go; used ones stay', () => {
   const RP = fresh(), S = RP.Sketch, sk = RP.sketch;
-  const [a, b, c] = RP.addReferenceLines([{ x1: 0, y1: 0, x2: 400, y2: 0 }, { x1: 0, y1: 200, x2: 400, y2: 200 }, { x1: 0, y1: 400, x2: 400, y2: 400 }]);
+  const [a, b, c] = RP.addReferenceLines([L(0, 0, 400, 0), L(0, 200, 400, 200), L(0, 400, 400, 400)]);
   const d = RP.addConstructionLine(50, 220, 300, 260);
   S.addConstraint(sk, 'point_on_line', [d.line.p1, b]);
   RP.solveSketch();
   // the new photo: a moved by a few px, b gone (but constrained to), c gone, one new line
-  const res = RP.replaceReferenceLines([{ x1: 3, y1: 2, x2: 403, y2: 2 }, { x1: 0, y1: 600, x2: 400, y2: 600 }]);
+  const res = RP.replaceReferenceLines({ centres: [L(3, 2, 403, 2), L(0, 600, 400, 600)], edges: [] });
   assert(res.kept === 1 && res.added === 1 && res.removed === 1 && res.inUse === 1, JSON.stringify(res));
   assert(sk.entities[a] && sk.entities[sk.entities[a].p1].x === 3, 'a kept its id and moved');
   assert(sk.entities[b], 'b stays: a constraint uses it');

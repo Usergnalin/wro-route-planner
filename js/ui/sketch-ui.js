@@ -66,7 +66,8 @@ RP.sketchPoints = function() {
   function add(id, x, y) {
     if (seen[id]) return;
     seen[id] = 1;
-    out.push({ id: id, x: x, y: y });
+    var pe = RP.sketch && RP.sketch.entities[id];
+    out.push({ id: id, x: x, y: y, locked: !!(pe && pe.locked) });
   }
   for (var i = 0; i < RP.lines.length; i++) {
     var l = RP.lines[i];

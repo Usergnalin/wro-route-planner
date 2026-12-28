@@ -115,8 +115,10 @@ RP.layoutGeoTabs = function() {
   if (d * s < TAB_MIN_PX) return out;
   var step = w * 1.8, margin = w * 0.5;
   var items = [];
-  RP.lines.forEach(function(l) { if (l.visible !== false) items.push({ kind: 'line', v: l }); });
-  (RP.smooths || []).forEach(function(c) { if (c.visible !== false) items.push({ kind: 'smooth', v: c }); });
+  // Not on mat lines (reference geometry): hundreds of them, and the tabs
+  // are for picking between the lines you drew
+  RP.lines.forEach(function(l) { if (l.visible !== false && l.role !== RP.REFERENCE_ROLE) items.push({ kind: 'line', v: l }); });
+  (RP.smooths || []).forEach(function(c) { if (c.visible !== false && c.role !== RP.REFERENCE_ROLE) items.push({ kind: 'smooth', v: c }); });
   // A grid of what's placed, so a busy mat doesn't go quadratic
   var cellSize = d * 2.5, grid = {};
   function near(p) {

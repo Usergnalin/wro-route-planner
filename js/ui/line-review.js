@@ -1,85 +1,101 @@
 /* ========================================================================
-   line-review.js - Detect mat lines: run the detector on the photo, show
-   what it found over the mat, let the user leave lines out, then add them
-   as reference geometry (js/model/construction.js RP.addReferenceLines) in
-   one undo step.
+   line-review.js - Detect mat lines: run the detector (js/vision/
+   line-detect.js) on the photo, show what it found over the mat, let the
+   user leave pieces out, then add them as reference geometry
+   (RP.replaceReferenceLines, js/model/construction.js) in one undo step.
 
    - The photo is read from RP.img - the photo itself, not the canvas, so
-     the muted-mat setting doesn't change what is found - at up to
-     DETECT_SIZE px across, and results are scaled to project coordinates
-     (RP.imgNaturalW x H, which is the mat's size even after the photo was
-     replaced by one of another resolution).
-   - Detection runs in stages with the page redrawn between them.
-   - While reviewing, a click on the canvas toggles the nearest line in or
-     out; Esc cancels; the sliders run it again.
-   - Detecting again with mat lines already there: a line found again
-     keeps its id (and moves if the photo moved it); old ones nothing uses
-     go; old ones a constraint or route uses are kept, and counted.
+     the muted-mat setting doesn't change what is found - at 1-2 px per mm,
+     and the result is scaled to project coordinates (RP.imgNaturalW x H,
+     which is the mat's size even after a photo of another resolution
+     replaced the first).
+   - The detector takes a few seconds on a full mat, so it runs in a
+     worker made from its own source (RP.lineDetectFactory), which works
+     from a file opened from disk too; where a worker can't start, it runs
+     on the page instead.
+   - While reviewing, a click on the canvas toggles the nearest piece in or
+     out; Esc cancels. "Include edges" adds the ink's outlines as well as
+     the centres.
+   - Detecting again keeps what is found again (ids, so constraints and the
+     route carry on); see RP.replaceReferenceLines.
    ======================================================================== */
 var RP = window.RP || {};
 
-RP.DETECT_SIZE = 2000;
-RP.lineReview = null;     // { segs: [{x1,y1,x2,y2,width,off}], opts, running }
+RP.lineReview = null;     // { centres, edges, edgesOn, running }
 
-// The detector's settings in mm, turned into detection pixels
-function detectOpts(k, darkness, minLenMm) {
-  var ppm = (RP.calibration && RP.calibration.pixelsPerMm) || (RP.imgNaturalW / 2362);
-  var mm = function(v) { return v * ppm / k; };
-  return { darkness: darkness, minBlob: mm(25), minLength: mm(minLenMm), maxGap: mm(30), border: mm(6) };
-}
+// The detector wants 1 to 2 pixels a millimetre: enough for a fraction of a
+// millimetre, without reading a 40 megapixel print file whole
+RP.matLineScale = function(photoW, matW, matH, pxPerMm) {
+  var wide = matW / pxPerMm, high = matH / pxPerMm;
+  var s = Math.min(2, Math.max(1, photoW / wide));
+  return Math.min(s, Math.sqrt(16e6 / (wide * high)));
+};
 
 function samplePhoto() {
-  var w = RP.imgNaturalW, h = RP.imgNaturalH;
-  var k = Math.max(1, Math.max(w, h) / RP.DETECT_SIZE);
-  var dw = Math.max(1, Math.round(w / k)), dh = Math.max(1, Math.round(h / k));
+  var ppm = (RP.calibration && RP.calibration.pixelsPerMm) || (RP.imgNaturalW / 2362), img = RP.img;
+  var s = RP.matLineScale(img.naturalWidth || img.width, RP.imgNaturalW, RP.imgNaturalH, ppm);
   var c = document.createElement('canvas');
-  c.width = dw; c.height = dh;
+  c.width = Math.round(RP.imgNaturalW / ppm * s);
+  c.height = Math.round(RP.imgNaturalH / ppm * s);
   var g = c.getContext('2d', { willReadFrequently: true });
-  g.drawImage(RP.img, 0, 0, dw, dh);
-  return { img: g.getImageData(0, 0, dw, dh), kx: w / dw, ky: h / dh, k: k };
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, c.width, c.height);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, 0, 0, c.width, c.height);
+  return { image: g.getImageData(0, 0, c.width, c.height), s: s, f: ppm / s };
+}
+
+// The detector, off the page where a worker can start
+var workerUrl = null;
+function detectInWorker(image, s) {
+  return new Promise(function(resolve, reject) {
+    if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || !RP.lineDetectFactory) { reject(new Error('no worker')); return; }
+    var w;
+    try {
+      if (!workerUrl) {
+        var src = 'var RP = {}; RP.LineDetect = (' + RP.lineDetectFactory.toString() + ')();\n' +
+                  'onmessage = function(e) { try { postMessage({ ok: true, found: RP.LineDetect.detect(e.data.image, e.data.s) }); }' +
+                  ' catch (err) { postMessage({ ok: false, error: String(err && err.message || err) }); } };';
+        workerUrl = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+      }
+      w = new Worker(workerUrl);
+    } catch (e) { reject(e); return; }
+    w.onmessage = function(e) { w.terminate(); if (e.data.ok) resolve(e.data.found); else reject(new Error(e.data.error)); };
+    w.onerror = function(e) { w.terminate(); e.preventDefault && e.preventDefault(); reject(new Error('worker failed')); };
+    w.postMessage({ image: { data: image.data, width: image.width, height: image.height }, s: s });
+  });
 }
 
 RP.startLineDetection = function() {
   if (!RP.img) { RP.showMessage('Load an image first.'); return; }
   if (RP.activeDocId === RP.DOC_ROBOT) { RP.showMessage('Mat lines are found on the mat - switch to the Mat document.'); return; }
   if (RP.setTool) RP.setTool('constrain');
-  var sample = samplePhoto();
-  RP.lineReview = { sample: sample, segs: [], darkness: RP.LINE_DETECT_DEFAULTS.darkness, minLen: 20, running: false, again: false };
+  var rv = RP.lineReview = { centres: [], edges: [], edgesOn: true, running: true };
   showPanel();
-  runDetection();
-};
-
-function runDetection() {
-  var rv = RP.lineReview;
-  if (!rv) return;
-  if (rv.running) { rv.again = true; return; }
-  rv.running = true;
-  setStatus('Looking for lines…');
-  var s = rv.sample;
-  RP.detectLinesAsync(s.img, detectOpts(s.k, rv.darkness, rv.minLen)).then(function(res) {
-    if (RP.lineReview !== rv) return;
-    rv.running = false;
-    if (rv.again) { rv.again = false; runDetection(); return; }
-    var prevOff = (rv.segs || []).filter(function(q) { return q.off; });
-    rv.segs = res.segments.map(function(q) {
-      var seg = { x1: q.x1 * s.kx, y1: q.y1 * s.ky, x2: q.x2 * s.kx, y2: q.y2 * s.ky, width: q.width * s.kx, off: false };
-      // a line left out stays left out across a re-run
-      seg.off = prevOff.some(function(o) { return segNear(o, seg, 8 * s.kx); });
-      return seg;
+  // Let the panel paint before reading the photo
+  setTimeout(function() {
+    var sample;
+    try { sample = samplePhoto(); } catch (e) { setStatus('Could not read the photo: ' + e.message); return; }
+    var t0 = Date.now();
+    detectInWorker(sample.image, sample.s).catch(function() {
+      setStatus('Looking for lines… (the page pauses for a few seconds)');
+      return new Promise(function(res) { setTimeout(function() { res(RP.LineDetect.detect(sample.image, sample.s)); }, 30); });
+    }).then(function(found) {
+      if (RP.lineReview !== rv) return;
+      // Back to project pixels, each shared point once
+      var seen = typeof Set !== 'undefined' ? new Set() : null;
+      function sc(p) { if (p && !(seen && seen.has(p))) { if (seen) seen.add(p); p.x *= sample.f; p.y *= sample.f; } }
+      found.centres.concat(found.edges).forEach(function(q) { sc(q.a); sc(q.b); sc(q.v); q.off = false; });
+      rv.centres = found.centres; rv.edges = found.edges; rv.running = false;
+      rv.ms = Date.now() - t0;
+      updatePanel();
+      RP.render();
+    }).catch(function(err) {
+      rv.running = false;
+      setStatus('Detection failed: ' + (err && err.message || err));
     });
-    rv.stats = res.stats;
-    updatePanel();
-    RP.render();
-  }).catch(function(err) {
-    rv.running = false;
-    setStatus('Detection failed: ' + err.message);
-  });
-}
-
-function segNear(a, b, tol) {
-  return (Math.hypot(a.x1 - b.x1, a.y1 - b.y1) < tol && Math.hypot(a.x2 - b.x2, a.y2 - b.y2) < tol) ||
-         (Math.hypot(a.x1 - b.x2, a.y1 - b.y2) < tol && Math.hypot(a.x2 - b.x1, a.y2 - b.y1) < tol);
-}
+  }, 30);
+};
 
 RP.cancelLineDetection = function() {
   RP.lineReview = null;
@@ -91,26 +107,40 @@ RP.cancelLineDetection = function() {
 RP.acceptLineDetection = function() {
   var rv = RP.lineReview;
   if (!rv || rv.running) return;
-  var keep = rv.segs.filter(function(q) { return !q.off; });
+  var keep = function(l) { return l.filter(function(q) { return !q.off; }); };
   RP.pushHistory('Detect mat lines');
-  var res = RP.replaceReferenceLines(keep);
+  var res = RP.replaceReferenceLines({ centres: keep(rv.centres), edges: rv.edgesOn ? keep(rv.edges) : [] });
   RP.cancelLineDetection();
   RP.refreshSketchUI();
   if (RP.updateLayerList) RP.updateLayerList();
-  var msg = res.added + ' mat line' + (res.added === 1 ? '' : 's') + ' added' +
-            (res.kept ? ', ' + res.kept + ' kept as they were' : '') +
-            (res.removed ? ', ' + res.removed + ' old one' + (res.removed === 1 ? '' : 's') + ' removed' : '') +
-            (res.inUse ? '. ' + res.inUse + ' old line' + (res.inUse === 1 ? ' was' : 's were') + ' not found again but ' + (res.inUse === 1 ? 'is' : 'are') + ' used by constraints or the route, so ' + (res.inUse === 1 ? 'it stays' : 'they stay') : '') + '.';
-  if (res.inUse || res.removed) RP.showMessage(msg, { title: 'Mat lines' });
+  if (res.inUse || res.removed) {
+    RP.showMessage(res.added + ' added, ' + res.kept + ' kept' + (res.removed ? ', ' + res.removed + ' old piece' + (res.removed === 1 ? '' : 's') + ' removed' : '') +
+      (res.inUse ? '. ' + res.inUse + ' old piece' + (res.inUse === 1 ? ' was' : 's were') + ' not found again but ' + (res.inUse === 1 ? 'is' : 'are') +
+       ' used by constraints or the route, so ' + (res.inUse === 1 ? 'it stays' : 'they stay') : '') + '.', { title: 'Mat lines' });
+  }
 };
 
-// Toggle the line nearest (ix, iy) in or out of the review. true if one was.
+function pieceDist(q, ix, iy) {
+  if (q.type === 'arc' && q.v) {
+    var best = Infinity, prev = q.a;
+    for (var i = 1; i <= 16; i++) {
+      var t = i / 16, u = 1 - t;
+      var p = { x: u * u * q.a.x + 2 * u * t * q.v.x + t * t * q.b.x, y: u * u * q.a.y + 2 * u * t * q.v.y + t * t * q.b.y };
+      best = Math.min(best, RP.pointToSegDistSq(ix, iy, prev.x, prev.y, p.x, p.y));
+      prev = p;
+    }
+    return Math.sqrt(best);
+  }
+  return Math.sqrt(RP.pointToSegDistSq(ix, iy, q.a.x, q.a.y, q.b.x, q.b.y));
+}
+
+// Toggle the piece nearest (ix, iy) in or out. true if there was one.
 RP.lineReviewClick = function(ix, iy) {
   var rv = RP.lineReview;
-  if (!rv) return false;
-  var best = null, bd = 12 / (RP.scale || 1);
-  rv.segs.forEach(function(q) {
-    var d = Math.sqrt(RP.pointToSegDistSq(ix, iy, q.x1, q.y1, q.x2, q.y2));
+  if (!rv || rv.running) return false;
+  var best = null, bd = 10 / (RP.scale || 1);
+  rv.centres.concat(rv.edgesOn ? rv.edges : []).forEach(function(q) {
+    var d = pieceDist(q, ix, iy);
     if (d < bd) { bd = d; best = q; }
   });
   if (!best) return false;
@@ -124,14 +154,26 @@ RP.drawLineReview = function(ctx) {
   var rv = RP.lineReview;
   if (!rv) return;
   var s = RP.scale || 1;
+  function trace(q) {
+    ctx.beginPath();
+    ctx.moveTo(q.a.x, q.a.y);
+    if (q.type === 'arc' && q.v) ctx.quadraticCurveTo(q.v.x, q.v.y, q.b.x, q.b.y);
+    else ctx.lineTo(q.b.x, q.b.y);
+  }
   ctx.save();
   ctx.lineCap = 'round';
-  rv.segs.forEach(function(q) {
-    ctx.beginPath();
-    ctx.moveTo(q.x1, q.y1); ctx.lineTo(q.x2, q.y2);
+  if (rv.edgesOn) rv.edges.forEach(function(q) {
+    trace(q);
+    ctx.setLineDash(q.off ? [4 / s, 4 / s] : []);
+    ctx.strokeStyle = q.off ? 'rgba(255,90,90,0.7)' : RP.colorAlpha(RP.colors.reference, 0.7);
+    ctx.lineWidth = 1.5 / s;
+    ctx.stroke();
+  });
+  rv.centres.forEach(function(q) {
+    trace(q);
     if (q.off) {
       ctx.setLineDash([5 / s, 5 / s]);
-      ctx.strokeStyle = 'rgba(255,90,90,0.8)';
+      ctx.strokeStyle = 'rgba(255,90,90,0.85)';
       ctx.lineWidth = 2 / s;
     } else {
       ctx.setLineDash([]);
@@ -154,48 +196,40 @@ function showPanel() {
   p.id = 'line-review';
   p.innerHTML =
     '<h3>Detect mat lines</h3>' +
-    '<div class="lr-status" id="lr-status"></div>' +
-    '<label class="lr-row"><span>Darkness</span><input type="range" id="lr-dark" min="30" max="200" step="5"><output id="lr-dark-v"></output></label>' +
-    '<label class="lr-row"><span>Shortest line</span><input type="range" id="lr-min" min="5" max="150" step="5"><output id="lr-min-v"></output></label>' +
-    '<div class="lr-hint">Click a line on the mat to leave it out (or bring it back). Raise Darkness if lines are missing, lower it if dark areas show up. Esc cancels.</div>' +
+    '<div class="lr-status" id="lr-status">Looking for lines… a few seconds on a full mat</div>' +
+    '<label class="lr-check"><input type="checkbox" id="lr-edges" checked><span>Include the lines’ edges</span></label>' +
+    '<div class="lr-hint">Centres are what a line follower drives along, split at every junction; edges are the ink’s outline. ' +
+    'Click a piece on the mat to leave it out (or bring it back). Esc cancels.</div>' +
     '<div class="vd-actions"><button type="button" class="pill-btn" id="lr-cancel">Cancel</button>' +
-    '<button type="button" class="pill-btn primary" id="lr-ok">Add</button></div>';
+    '<button type="button" class="pill-btn primary" id="lr-ok" disabled>Add</button></div>';
   (RP.dom.wrap || document.body).appendChild(p);
-  var rv = RP.lineReview, dark = p.querySelector('#lr-dark'), min = p.querySelector('#lr-min');
-  dark.value = rv.darkness; min.value = rv.minLen;
-  var timer = 0;
-  function rerun() { clearTimeout(timer); timer = setTimeout(runDetection, 250); }
-  dark.addEventListener('input', function() { rv.darkness = Number(dark.value); updatePanel(); rerun(); });
-  min.addEventListener('input', function() { rv.minLen = Number(min.value); updatePanel(); rerun(); });
+  p.querySelector('#lr-edges').addEventListener('change', function(e) {
+    if (RP.lineReview) { RP.lineReview.edgesOn = e.target.checked; updatePanel(); RP.render(); }
+  });
   p.querySelector('#lr-cancel').addEventListener('click', RP.cancelLineDetection);
   p.querySelector('#lr-ok').addEventListener('click', RP.acceptLineDetection);
-  // Keys stay in the panel's controls; Esc anywhere is handled in events.js
   p.addEventListener('mousedown', function(e) { e.stopPropagation(); });
-  updatePanel();
 }
 
 function setStatus(t) {
   var el = document.getElementById('lr-status');
   if (el) el.textContent = t;
-  var ok = document.getElementById('lr-ok');
-  if (ok) ok.disabled = !!(RP.lineReview && RP.lineReview.running);
 }
 
 function updatePanel() {
   var rv = RP.lineReview;
-  if (!rv) return;
-  var dv = document.getElementById('lr-dark-v'), mv = document.getElementById('lr-min-v');
-  if (dv) dv.textContent = rv.darkness;
-  if (mv) mv.textContent = rv.minLen + ' mm';
-  if (rv.running) { setStatus('Looking for lines…'); return; }
-  var n = rv.segs.filter(function(q) { return !q.off; }).length, off = rv.segs.length - n;
-  var st = rv.stats || {};
-  setStatus(n + ' line' + (n === 1 ? '' : 's') + ' to add' + (off ? ', ' + off + ' left out' : '') +
-            (st.curves ? ' · ' + st.curves + ' curve' + (st.curves === 1 ? '' : 's') + ' skipped (draw those with the Curve tool)' : ''));
+  if (!rv || rv.running) return;
+  var on = function(l) { return l.filter(function(q) { return !q.off; }).length; };
+  var nc = on(rv.centres), ne = rv.edgesOn ? on(rv.edges) : 0;
+  var arcs = rv.centres.filter(function(q) { return q.type === 'arc' && !q.off; }).length;
+  var off = rv.centres.length - nc + (rv.edgesOn ? rv.edges.length - ne : 0);
+  setStatus(nc + ' centre' + (nc === 1 ? '' : 's') + (arcs ? ' (' + arcs + ' curved)' : '') +
+            (rv.edgesOn ? ' and ' + ne + ' edge' + (ne === 1 ? '' : 's') : '') +
+            (off ? ' · ' + off + ' left out' : '') + (rv.ms ? ' · found in ' + (rv.ms / 1000).toFixed(1) + ' s' : ''));
   var ok = document.getElementById('lr-ok');
   if (ok) {
-    ok.textContent = 'Add ' + n + ' line' + (n === 1 ? '' : 's');
-    var existing = RP.lines.some(function(l) { return l.role === RP.REFERENCE_ROLE; });
-    if (existing) ok.textContent = 'Update mat lines (' + n + ')';
+    ok.disabled = false;
+    var existing = RP.lines.concat(RP.smooths || []).some(function(l) { return l.role === RP.REFERENCE_ROLE; });
+    ok.textContent = existing ? 'Update mat lines' : 'Add ' + (nc + ne);
   }
 }

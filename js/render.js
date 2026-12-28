@@ -99,7 +99,10 @@ RP.render = function() {
     if (l.role === RP.DRIVE_ROLE && !isSel && !isHover) color = RP.colors.driveAxis;
     // Reference lines (mat lines from the photo) are fixed, read-only: their
     // own colour, whatever the solver says about the drawn geometry
-    if (l.role === RP.REFERENCE_ROLE && !isSel && !isHover) color = inRouteMode ? RP.colorAlpha(RP.colors.reference, 0.45) : RP.colors.reference;
+    if (l.role === RP.REFERENCE_ROLE && !isSel && !isHover) {
+      var refEdge = (RP.constructionMeta[l.id] || {}).refKind === 'edge';
+      color = RP.colorAlpha(RP.colors.reference, (inRouteMode ? 0.45 : 1) * (refEdge ? 0.55 : 1));
+    }
     // Hover is drawn thicker than selection for the same reason the route
     // halo is: the cursor is over the list, not the geometry.
     var width = (isHover ? 4.5 : (isSel ? 3 : 2)) / RP.scale;
@@ -127,6 +130,9 @@ RP.render = function() {
                         : (smHover ? RP.HOVER_GEO_COLOR
                         : (inRouteMode ? 'rgba(90,150,90,0.45)'
                                        : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#ffffff')));
+    if (smc.role === RP.REFERENCE_ROLE && !smSel && !smHover) {
+      smColor = RP.colorAlpha(RP.colors.reference, (inRouteMode ? 0.45 : 1) * ((RP.constructionMeta[smc.id] || {}).refKind === 'edge' ? 0.55 : 1));
+    }
     if (smc.role === RP.OBSTACLE_ROLE && !smSel && !smHover) {
       smColor = inRouteMode ? RP.colorAlpha(RP.colors.obstacle, 0.55) : RP.colors.obstacle;
     }

@@ -657,3 +657,5 @@ body.geo-dragging,body.geo-dragging *{cursor:grabbing !important;user-select:non
 #line-review .lr-row output{width:52px;text-align:right;font-family:var(--mono);font-size:11.5px}
 #line-review .lr-hint{font-size:11.5px;color:var(--faint);line-height:1.45}
 #line-review .vd-actions{display:flex;justify-content:flex-end;gap:8px}
+#line-review .lr-check{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--fg-2);cursor:pointer}
+#line-review .lr-check input{accent-color:var(--primary)}
