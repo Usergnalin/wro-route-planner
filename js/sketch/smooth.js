@@ -332,27 +332,59 @@ RP.Sketch.entityDefs.smooth = {
 // Nearest point on the curve to (px, py): fraction u and the point, plus
 // the unit normal (left of travel) there. Coarse samples, then a shrinking
 // search around the best one.
+//
+// The hot path of point_on_smooth, which runs on every solver step, so:
+// the shape is worked out once rather than per point (it's a 256-step
+// integral of its own); the coarse samples come from one walk along the
+// curve rather than 49 integrals from its start (they only pick where the
+// search starts); and the search doesn't re-evaluate the middle it already
+// has. The points the search compares are the same 128-step ones as before.
 function nearestOnCurve(c, ramp, px, py) {
   var s = shapeOf(c, ramp);
   if (!s) return null;
+  var L = (1 + ramp) * s.theta, sg = s.sweep >= 0 ? 1 : -1;
+  var cs = Math.cos(s.h0), sn = Math.sin(s.h0);
   function d2(q) { return (q.x - px) * (q.x - px) + (q.y - py) * (q.y - py); }
-  var N = 48, best = 0, bestD = Infinity;
+  function at(u) {
+    var p = RP.Sketch.smoothUnitPoint(s.theta, ramp, u * L, 128);
+    var lx = p.x * s.R, ly = sg * p.y * s.R;
+    return { x: c[0] + lx * cs - ly * sn, y: c[1] + lx * sn + ly * cs };
+  }
+  var N = 48, SUB = 4, ds = L / (N * SUB), best = 0, bestD = Infinity, ux = 0, uy = 0;
   for (var i = 0; i <= N; i++) {
-    var dq = d2(curveAt(c, ramp, i / N, 128));
+    if (i > 0) {
+      for (var k = 0; k < SUB; k++) {
+        var h = RP.Sketch.smoothUnitAngle(s.theta, ramp, ((i - 1) * SUB + k + 0.5) * ds);
+        ux += Math.cos(h) * ds; uy += Math.sin(h) * ds;
+      }
+    }
+    var lx0 = ux * s.R, ly0 = sg * uy * s.R;
+    var dq = d2({ x: c[0] + lx0 * cs - ly0 * sn, y: c[1] + lx0 * sn + ly0 * cs });
     if (dq < bestD) { bestD = dq; best = i; }
   }
-  var u = best / N, du = 1 / N;
+  var u = best / N, du = 1 / N, dM = d2(at(u));
   for (var it = 0; it < 12; it++) {
     var uL = Math.max(0, u - du), uR = Math.min(1, u + du);
-    var dL = d2(curveAt(c, ramp, uL, 128)), dR = d2(curveAt(c, ramp, uR, 128));
-    var dM = d2(curveAt(c, ramp, u, 128));
-    if (dL < dM && dL <= dR) u = uL; else if (dR < dM) u = uR;
+    var dL = d2(at(uL)), dR = d2(at(uR));
+    if (dL < dM && dL <= dR) { u = uL; dM = dL; } else if (dR < dM) { u = uR; dM = dR; }
     du /= 2;
   }
-  var p = curveAt(c, ramp, u, 128);
-  var hs = s.h0 + (s.sweep >= 0 ? 1 : -1) *
-           RP.Sketch.smoothUnitAngle(s.theta, ramp, u * (1 + ramp) * s.theta);
+  var p = at(u);
+  var hs = s.h0 + sg * RP.Sketch.smoothUnitAngle(s.theta, ramp, u * L);
   return { u: u, x: p.x, y: p.y, nx: -Math.sin(hs), ny: Math.cos(hs) };
+}
+
+// point_on_smooth's residual and Jacobian ask for the same nearest point in
+// a row (the solver assembles both at one spot): keep the last one per
+// constraint. A WeakMap, so nothing lands on the saved constraint.
+var nearestMemo = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+function nearestFor(con, c, ramp, px, py) {
+  var key = c.join(',') + ',' + ramp + ',' + px + ',' + py;
+  var m = nearestMemo && nearestMemo.get(con);
+  if (m && m.key === key) return m.near;
+  var near = nearestOnCurve(c, ramp, px, py);
+  if (nearestMemo) nearestMemo.set(con, { key: key, near: near });
+  return near;
 }
 
 // Signed distance from (px, py) to the curve defined by coords c, measured
@@ -372,14 +404,14 @@ RP.Sketch.registerConstraint('point_on_smooth', {
   accepts: function(e) { return e.length === 2 && e[0] && e[0].type === 'point' && e[1] && e[1].type === 'smooth'; },
   residual: function(g, c, r, row) {
     var sm = g.ent(c.refs[1]), p = c.refs[0];
-    var near = nearestOnCurve(readPts(g, sm), rampOf(sm), g.px(p), g.py(p));
+    var near = nearestFor(c, readPts(g, sm), rampOf(sm), g.px(p), g.py(p));
     r[row] = near ? (g.px(p) - near.x) * near.nx + (g.py(p) - near.y) * near.ny : 0;
   },
   jacobian: function(g, c, J, row) {
     var sm = g.ent(c.refs[1]), p = c.refs[0];
     var f = rampOf(sm), pts = readPts(g, sm);
     var px = g.px(p), py = g.py(p);
-    var near = nearestOnCurve(pts, f, px, py);
+    var near = nearestFor(c, pts, f, px, py);
     if (!near) return;
     // The point itself: the normal. The curve's points: how the distance at
     // that same fraction changes (the nearest point's own shift doesn't
