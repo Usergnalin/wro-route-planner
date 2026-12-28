@@ -1,5 +1,16 @@
 # Changes — 2026-12-28
 
+## Deleting a group asks about its geometry
+
+**Changed:** the ✕ on a group's column now asks whether to **keep the
+geometry** (it moves to Default, as before) or **delete it too** - its
+lines and curves, their end points unless other geometry still uses them,
+and the constraints on them. An empty group is deleted without asking.
+Either way it is one undo step. `RP.removeGroupAndGeometry(id)` in
+js/model/construction.js.
+
+**Tests:** tests/documents.js (deleting a group with its geometry).
+
 ## A progress bar for slow work
 
 **Added:** a thin green bar under the top bar (js/ui/progress.js) while

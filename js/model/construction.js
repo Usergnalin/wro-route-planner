@@ -209,6 +209,38 @@ RP.removeGroup = function(groupId) {
   return true;
 };
 
+// Delete a group AND everything in it (the caller pushes the one undo
+// step). Lines and curves go with their ends unless other geometry is built
+// on them; a standalone point that something is built on stays (in
+// Default). -> how many pieces were deleted.
+RP.removeGroupAndGeometry = function(groupId) {
+  var g = RP.findGroup(groupId);
+  if (!g || g.isDefault || g.isObstacles) return 0;
+  var sk = RP.ensureSketch(), ids = RP.entitiesInGroup(groupId), n = 0;
+  // lines and curves first, so points they used are free to go after
+  ids.sort(function(a, b) { return (sk.entities[a] && sk.entities[a].type === 'point') - (sk.entities[b] && sk.entities[b].type === 'point'); });
+  ids.forEach(function(id) {
+    var e = sk.entities[id];
+    if (!e) return;
+    if (e.type === 'point') {
+      if (RP.sketchPointInUse(sk, id)) return;
+      RP.Sketch.removeEntity(sk, id);
+    } else {
+      var ends = RP.Sketch.pointsOf(sk, id);
+      RP.Sketch.removeEntity(sk, id);
+      ends.forEach(function(p) { if (sk.entities[p] && !RP.sketchPointInUse(sk, p)) RP.Sketch.removeEntity(sk, p); });
+    }
+    delete RP.constructionMeta[id];
+    if (RP.selectedLineId === id) RP.selectedLineId = null;
+    n++;
+  });
+  RP.sketchSelection = (RP.sketchSelection || []).filter(function(id) { return sk.entities[id]; });
+  RP.removeGroup(groupId);           // anything left (in use) falls back to Default
+  RP.solveSketch();
+  if (RP.rebuildRouteViews) RP.rebuildRouteViews();
+  return n;
+};
+
 RP.setGeometryGroup = function(entityId, groupId) {
   var meta = RP.constructionMeta[entityId];
   if (!meta) return false;

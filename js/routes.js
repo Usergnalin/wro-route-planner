@@ -349,13 +349,24 @@ RP.updateLayerList = function() {
       var del = document.createElement('button');
       del.className = 'layer-del-btn';
       del.innerHTML = RP.icon('close');
-      del.title = 'Delete the group — its geometry is kept and moves to Default';
+      del.title = 'Delete the group (asks whether its geometry goes too)';
       del.onclick = function(e) {
         e.stopPropagation();
-        RP.pushHistory('Delete group');
-        RP.removeGroup(grp.id);
-        RP.updateLayerList(); RP.render();
-        if (RP.updateDocUI) RP.updateDocUI();
+        function finish() { RP.updateLayerList(); RP.render(); if (RP.refreshSketchUI) RP.refreshSketchUI(); if (RP.updateDocUI) RP.updateDocUI(); }
+        // An empty group just goes; one with geometry asks what happens to it
+        if (!members.length) { RP.pushHistory('Delete group'); RP.removeGroup(grp.id); finish(); return; }
+        var n = members.length;
+        RP.openChoiceDialog({
+          title: 'Delete the group "' + grp.name + '"?',
+          text: 'It has ' + n + ' piece' + (n === 1 ? '' : 's') + ' of geometry in it.',
+          choices: [
+            { id: 'keep', label: 'Keep the geometry', hint: 'It moves to Default.', primary: true },
+            { id: 'all', label: 'Delete the geometry too', hint: 'Constraints on it go with it. Ctrl+Z undoes.', danger: true }
+          ]
+        }).then(function(c) {
+          if (c === 'keep') { RP.pushHistory('Delete group'); RP.removeGroup(grp.id); finish(); }
+          else if (c === 'all') { RP.pushHistory('Delete group and its geometry'); RP.removeGroupAndGeometry(grp.id); finish(); }
+        });
       };
       gc.head.appendChild(del);
     }

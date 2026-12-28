@@ -630,4 +630,22 @@ check('an older save\'s obstacles land in the Obstacles group', () => {
   assert(RP.constructionMeta[a.line.id].group === RP.obstacleGroup().id, 'moved in on load');
 });
 
+check('deleting a group with its geometry: lines, their ends, constraints on them; shared points stay', () => {
+  const RP = fresh(), S = RP.Sketch, sk = RP.sketch;
+  const keep = RP.addConstructionLine(0, 0, 100, 0);
+  const g = RP.addGroup('scratch');
+  RP.setCurrentGroup(g.id);
+  const a = RP.addConstructionLine(0, 50, 100, 50), b = RP.addConstructionLine(100, 0, 200, 50);
+  S.addConstraint(sk, 'coincident', [b.line.p1, keep.line.p2]);       // b built onto the kept line's end
+  S.addConstraint(sk, 'distance', [a.line.id], 100);
+  RP.solveSketch();
+  const n = RP.removeGroupAndGeometry(g.id);
+  assert(n === 2, 'two pieces: ' + n);
+  assert(!sk.entities[a.line.id] && !sk.entities[b.line.id], 'gone');
+  assert(!RP.findGroup(g.id), 'the group too');
+  assert(sk.entities[keep.line.id] && sk.entities[keep.line.p2], 'the other line and its shared end stay');
+  assert(!Object.values(sk.constraints).some(c => c.refs.indexOf(a.line.id) >= 0), 'its constraints went');
+  assert(RP.removeGroupAndGeometry(RP.ensureDefaultGroup().id) === 0, 'Default can\'t');
+});
+
 if (!report()) process.exitCode = 1;
