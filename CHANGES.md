@@ -1,5 +1,21 @@
 # Changes — 2026-12-28
 
+## The app's own dialogs, no more browser popups
+
+**Changed:** every browser alert / confirm / prompt is now the app's own
+dialog, the same look and keys as the constraint value dialog (Enter for
+OK, Escape to cancel, nothing reaching the canvas behind): messages ("Load
+an image first", could not save / open / read the image, a constraint that
+doesn't fit the selection), confirmations (replace the field walls, Clear
+all - with a red button) and names (project name for a download, new group,
+rename group, name / rename a segment). An empty project name is caught in
+the dialog instead of a second popup. js/ui/dialogs.js: RP.showMessage,
+RP.askConfirm, RP.askText; headless (the tests) they fall back to the
+browser's own.
+
+The browser's "leave this page?" warning on closing the tab with unsaved
+changes stays: only the browser may show that one.
+
 ## Mute the mat photo
 
 **Why:** on a busy, colourful mat the geometry competes with the photo.

@@ -410,9 +410,10 @@ RP.splitSegmentHere = function() {
   // Named at the moment it is created, while what it is for is still in
   // mind. Cancelling keeps the auto name rather than abandoning the split —
   // the cut is the thing that was asked for; the name is a detail.
-  var name = prompt('Name this segment:', m.name);
-  if (name !== null && name.trim()) RP.setSegmentProps(route.id, m.id, { name: name.trim() });
   RP.refreshRouteUI();
+  RP.askText({ title: 'Name this segment', label: 'Name', value: m.name, ok: 'Name it' }).then(function(name) {
+    if (name) { RP.setSegmentProps(route.id, m.id, { name: name }); RP.refreshRouteUI(); }
+  });
   return m;
 };
 
@@ -574,11 +575,12 @@ function renderSegmentRow(list, route, marker) {
   if (!seg.visible) lbl.classList.add('is-off');
   if (!seg.included) lbl.classList.add('is-struck');
   lbl.ondblclick = function() {
-    var name = prompt('Segment name:', seg.name);
-    if (name === null) return;
-    RP.pushHistory('Rename segment');
-    RP.setSegmentProps(route.id, seg.id, { name: name.trim() || seg.name });
-    RP.refreshRouteUI();
+    RP.askText({ title: 'Rename segment', label: 'Name', value: seg.name, ok: 'Rename' }).then(function(name) {
+      if (name === null) return;
+      RP.pushHistory('Rename segment');
+      RP.setSegmentProps(route.id, seg.id, { name: name || seg.name });
+      RP.refreshRouteUI();
+    });
   };
 
   row.appendChild(eye);

@@ -801,13 +801,16 @@ RP.initEvents = function() {
   var btnField = document.getElementById('btn-field-boundary');
   if (btnField) {
     btnField.addEventListener('click', function() {
-      if (!RP.imgNaturalW || !RP.imgNaturalH) { alert('Load an image first.'); return; }
-      if (RP.hasFieldBoundary() &&
-          !confirm('Replace the existing field walls?')) return;
-      RP.pushHistory('Add field walls');
-      RP.createFieldBoundary();
-      if (RP.updateLayerList) RP.updateLayerList();
-      RP.refreshSketchUI();
+      if (!RP.imgNaturalW || !RP.imgNaturalH) { RP.showMessage('Load an image first.'); return; }
+      (RP.hasFieldBoundary()
+        ? RP.askConfirm({ title: 'Replace the field walls?', text: 'The existing walls are removed and new ones drawn round the mat.', ok: 'Replace' })
+        : Promise.resolve(true)).then(function(ok) {
+        if (!ok) return;
+        RP.pushHistory('Add field walls');
+        RP.createFieldBoundary();
+        if (RP.updateLayerList) RP.updateLayerList();
+        RP.refreshSketchUI();
+      });
     });
   }
 
@@ -891,14 +894,19 @@ RP.initEvents = function() {
 
   if (RP.dom.btnClearAll) {
     RP.dom.btnClearAll.addEventListener('click', function() {
-      if (!confirm('Clear all lines, routes, calibration, robot config, and code templates?' +
-                   (RP.projectFile() ? '\n\n' + RP.projectFile().name + ' is kept' + (RP.isDirty() && !RP.willAutosave() ? ' as you last saved it' : '') +
-                    '; this becomes a new project.' : ''))) return;
+      RP.askConfirm({
+        title: 'Clear everything?',
+        text: 'All lines, routes, calibration, robot config and code templates.' +
+              (RP.projectFile() ? '\n' + RP.projectFile().name + ' is kept' + (RP.isDirty() && !RP.willAutosave() ? ' as you last saved it' : '') +
+               '; this becomes a new project.' : ''),
+        ok: 'Clear all', danger: true
+      }).then(function(ok) {
+      if (!ok) return;
       // Finish saving, then let go of the file: autosaving an empty project
       // over it would turn an undoable clear into a permanent one.
       var closing = RP.willAutosave() && RP.projectFile();
       if (closing) RP.flushSave().then(function(ok) {
-        if (!ok) alert('Your last changes could not be saved to ' + closing.name + '. Press Ctrl+Z to undo the clear.');
+        if (!ok) RP.showMessage('Your last changes could not be saved to ' + closing.name + '. Press Ctrl+Z to undo the clear.', { title: 'Could not save' });
       });
       RP.setProjectFile(null);
       RP.pushHistory('Clear all');
@@ -919,6 +927,7 @@ RP.initEvents = function() {
       RP.updateSideRouteList();
       RP.render();
       RP.markSaved();
+      });
     });
   }
 
@@ -1029,7 +1038,7 @@ RP.initEvents = function() {
       if (ckType) {
         e.preventDefault();
         var ckRes = RP.promptConstraint(ckType);
-        if (ckRes && !ckRes.ok && !ckRes.cancelled && ckRes.message) alert(ckRes.message);
+        if (ckRes && !ckRes.ok && !ckRes.cancelled && ckRes.message) RP.showMessage(ckRes.message);
         return;
       }
     }

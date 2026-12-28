@@ -63,10 +63,13 @@ RP.projectHasContent = function() {
 };
 
 // Save for browsers that cannot write to a chosen file: download a copy.
+// Resolves to whether it downloaded.
 RP.downloadProject = function() {
-  var name = prompt('Project name:', RP.projectName || 'WRO Project ' + new Date().toLocaleDateString());
-  if (name === null) return false;
-  if (!name) { alert('Name cannot be empty.'); return false; }
+  return RP.askText({ title: 'Save project', label: 'Project name', ok: 'Download', required: true,
+                      value: RP.projectName || 'WRO Project ' + new Date().toLocaleDateString() })
+    .then(function(name) { return name ? download(name) : false; });
+};
+function download(name) {
   var blob = new Blob([RP.projectText(name)], { type: 'application/json' });
   var url = URL.createObjectURL(blob);
   var a = document.createElement('a');
@@ -81,13 +84,13 @@ RP.downloadProject = function() {
   }, 1500);
   RP.markDownloaded(name);
   return true;
-};
+}
 
 // Opens a project file. With a handle (Chrome, Edge) the project goes on
 // autosaving to it. Resolves to whether it opened.
 RP.openProject = function(file, handle) {
   return new Promise(function(resolve) {
-  function fail(msg) { alert(msg); resolve(false); }
+  function fail(msg) { RP.showMessage(msg, { title: 'Could not open the project' }); resolve(false); }
   var reader = new FileReader();
   reader.onload = function(e) {
     try {
@@ -215,7 +218,7 @@ RP.openImage = function(dataUrl) {
 RP.replacePhoto = function(dataUrl) {
   return new Promise(function(resolve) {
     var loaded = new Image();
-    loaded.onerror = function() { alert('That image could not be read.'); resolve(false); };
+    loaded.onerror = function() { RP.showMessage('That image could not be read.'); resolve(false); };
     loaded.onload = function() {
       var w = loaded.naturalWidth || loaded.width, h = loaded.naturalHeight || loaded.height;
       var first = !RP.img;
@@ -236,7 +239,7 @@ RP.replacePhoto = function(dataUrl) {
 // Start a new, unsaved project on this photo.
 RP.loadImageFromDataUrl = function(dataUrl) {
   var loaded = new Image();
-  loaded.onerror = function() { alert('That image could not be read.'); };
+  loaded.onerror = function() { RP.showMessage('That image could not be read.'); };
   loaded.onload = function() {
     RP.setProjectFile(null);           // the old project keeps its file
     RP.setAutosave(true);

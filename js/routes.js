@@ -329,12 +329,13 @@ RP.updateLayerList = function() {
       if (RP.updateDocUI) RP.updateDocUI();
     };
     title.ondblclick = function() {
-      var name = prompt('Group name:', grp.name);
-      if (name === null) return;
-      RP.pushHistory('Rename group');
-      RP.renameGroup(grp.id, name.trim() || grp.name);
-      RP.updateLayerList();
-      if (RP.updateDocUI) RP.updateDocUI();
+      RP.askText({ title: 'Rename group', label: 'Name', value: grp.name, ok: 'Rename' }).then(function(name) {
+        if (name === null) return;
+        RP.pushHistory('Rename group');
+        RP.renameGroup(grp.id, name || grp.name);
+        RP.updateLayerList();
+        if (RP.updateDocUI) RP.updateDocUI();
+      });
     };
     gc.head.appendChild(title);
     gc.head.appendChild(eyeButton(grp.visible !== false, grp.visible === false ? 'Show group' : 'Hide group', function() {
@@ -400,14 +401,16 @@ RP.updateLayerList = function() {
   add.innerHTML = RP.icon('plus');
   add.title = 'New group';
   add.onclick = function() {
-    var name = prompt('New group name:', '');
-    if (name === null) return;
-    RP.pushHistory('Add group');
-    var g = RP.groupByNameOrCreate(name.trim() || ('Group ' + (RP.groups.length + 1)));
-    if (g) RP.setCurrentGroup(g.id);      // making one means you want to use it
-    RP.updateLayerList(); RP.render();
-    if (RP.updateDocUI) RP.updateDocUI();
-    el.scrollLeft = el.scrollWidth;
+    RP.askText({ title: 'New group', label: 'Name', placeholder: 'Group ' + (RP.groups.length + 1), ok: 'Add' }).then(function(name) {
+      if (name === null) return;
+      RP.pushHistory('Add group');
+      var g = RP.groupByNameOrCreate(name || ('Group ' + (RP.groups.length + 1)));
+      if (g) RP.setCurrentGroup(g.id);      // making one means you want to use it
+      RP.updateLayerList(); RP.render();
+      if (RP.updateDocUI) RP.updateDocUI();
+      var list = document.getElementById('layer-list');
+      if (list) RP.glideTo('cols', list, 'left', list.scrollWidth);
+    });
   };
   el.appendChild(add);
 

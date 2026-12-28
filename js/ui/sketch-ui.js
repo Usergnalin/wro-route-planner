@@ -1215,7 +1215,7 @@ RP.wireConstraintPanel = function() {
       btn.innerHTML = RP.constraintIconHTML(btn.dataset.constraint);
       btn.addEventListener('click', function() {
         var res = RP.promptConstraint(btn.dataset.constraint);
-        if (res && !res.ok && !res.cancelled && res.message) alert(res.message);
+        if (res && !res.ok && !res.cancelled && res.message) RP.showMessage(res.message);
       });
     })(btns[i]);
   }

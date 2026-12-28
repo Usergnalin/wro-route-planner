@@ -162,26 +162,26 @@ var RP = window.RP || {};
   // ---- save / open -----------------------------------------------------
   function cancelled(err) {
     if (err && err.name === 'AbortError') return false;     // picker closed
-    alert('Could not save: ' + (err && err.message || err));
+    RP.showMessage(String(err && err.message || err), { title: 'Could not save' });
     return false;
   }
 
   RP.saveProjectAs = function() {
-    if (!RP.imgDataUrl) { alert('Load an image first.'); return Promise.resolve(false); }
+    if (!RP.imgDataUrl) { RP.showMessage('Load an image first.'); return Promise.resolve(false); }
     RP.updateCodeConfigFromUI();
-    if (!RP.canSaveInPlace()) return Promise.resolve(RP.downloadProject());
+    if (!RP.canSaveInPlace()) return RP.downloadProject();
     var name = RP.projectName || 'WRO Project ' + new Date().toISOString().slice(0, 10);
     return window.showSaveFilePicker({ suggestedName: name + '.json', types: TYPES }).then(function(h) {
       RP.setProjectFile(h);
       return write(true).then(function(ok) {
-        if (!ok) alert('Could not write to ' + h.name + '. Try saving somewhere else.');
+        if (!ok) RP.showMessage('Could not write to ' + h.name + '. Try saving somewhere else.', { title: 'Could not save' });
         return ok;
       });
     }).catch(cancelled);
   };
 
   RP.saveProject = function() {
-    if (!RP.imgDataUrl) { alert('Load an image first.'); return Promise.resolve(false); }
+    if (!RP.imgDataUrl) { RP.showMessage('Load an image first.'); return Promise.resolve(false); }
     if (!file || !RP.canSaveInPlace()) return RP.saveProjectAs();
     RP.updateCodeConfigFromUI();
     if (link.problem === 'conflict') {
@@ -201,7 +201,7 @@ var RP = window.RP || {};
       if (!ok) { link.problem = 'permission'; RP.updateSaveStatus(); return false; }
       return write(false).then(function(done) {
         if (!done && link.problem === 'error') {
-          alert('Could not write to ' + file.name + '. If it was moved or deleted, use File > Save as.');
+          RP.showMessage('Could not write to ' + file.name + '. If it was moved or deleted, use File > Save as.', { title: 'Could not save' });
         }
         return done;
       });
@@ -245,7 +245,7 @@ var RP = window.RP || {};
           });
         });
       }).catch(function(err) {
-        if (err && err.name !== 'AbortError') alert('Could not open: ' + err.message);
+        if (err && err.name !== 'AbortError') RP.showMessage(err.message, { title: 'Could not open' });
       });
     });
   };

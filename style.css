@@ -627,3 +627,10 @@ select:disabled{opacity:.5;cursor:not-allowed}
 .mat-ctl input[type="range"]{width:180px;accent-color:var(--primary)}
 .mat-ctl output{width:42px;text-align:right;font-family:var(--mono);font-size:12px;color:var(--fg-2)}
 #btn-mat-original.active{color:var(--primary);background:var(--primary-soft)}
+
+/* Message / confirm / text dialogs (js/ui/dialogs.js) share #value-dialog */
+#value-dialog .vd-text{font-size:13px;line-height:1.5;color:var(--fg-2)}
+#value-dialog .vd-textrow{flex-direction:column;align-items:stretch;gap:6px}
+#value-dialog .vd-textrow input{width:100%;padding:8px 10px;font-size:13px;border-radius:var(--r-sm);text-align:left;font-family:var(--font)}
+.pill-btn.danger{background:var(--bad-soft);color:var(--bad);border-color:rgba(255,123,123,.4)}
+.pill-btn.danger:hover{background:rgba(255,100,100,.2)}
