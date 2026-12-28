@@ -1,6 +1,6 @@
 # Changes — 2026-12-28
 
-## Geometry panel: a column per group; an Obstacles group; resizable split
+## Geometry panel: a column per group; an Obstacles group; constraint tiles; resizable split
 
 **Why:** the one long list (routes, then groups, then every line with its
 group in brackets) left most of the dock's width empty behind a very long
@@ -25,6 +25,13 @@ scrollbar, and geometry picked on the canvas was highlighted out of view.
   collision check; moving something out stops it being one. "Mark as
   obstacle" moves geometry in, "Clear obstacle" back to Default. Older
   projects' obstacles move into it when opened.
+- **Constraints as tiles**: a grid of small tiles (icon and summary, the
+  whole summary on hover, ✕ sliding in from the right) instead of a long
+  list. The selected constraint is the bright tile and glides into view
+  when picked on the canvas; selecting geometry lights its constraints
+  softly and glides to the first of them. A list rebuilt mid-glide carries
+  the glide on (RP.glideTo / RP.glideIntoView in core.js), for the geometry
+  columns too.
 - **Resizable split**: drag the gap between Geometry and Constraints (or
   the code, in Route mode) to share the width; double-click for half and
   half. Not remembered between sessions (the app keeps nothing in the

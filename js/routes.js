@@ -215,22 +215,11 @@ function scrollToGeoRow(id) {
   var row = el && el.querySelector && el.querySelector('[data-geo-id="' + id + '"]');
   if (!row) return;
   var body = row.closest ? row.closest('.geo-col-body') : null;
-  // Glides there rather than jumping; a row already in view stays put
-  function glide(box, prop, to) {
-    if (box.scrollTo) { var o = { behavior: 'smooth' }; o[prop] = to; box.scrollTo(o); }
-    else box[prop === 'top' ? 'scrollTop' : 'scrollLeft'] = to;
-  }
-  if (body) {
-    var rt = row.offsetTop - body.offsetTop, pad = 6;
-    if (rt < body.scrollTop) glide(body, 'top', rt - pad);
-    else if (rt + row.offsetHeight > body.scrollTop + body.clientHeight) glide(body, 'top', rt + row.offsetHeight - body.clientHeight + pad);
-  }
+  // Glides there rather than jumping (RP.glideTo); a row already in view
+  // stays put
+  if (body) RP.glideIntoView('col' + body.getAttribute('data-col'), body, row, 'top', 6);
   var col = row.closest ? row.closest('.geo-col') : null;
-  if (col) {
-    var cl = col.offsetLeft - el.offsetLeft;
-    if (cl < el.scrollLeft) glide(el, 'left', cl);
-    else if (cl + col.offsetWidth > el.scrollLeft + el.clientWidth) glide(el, 'left', cl + col.offsetWidth - el.clientWidth);
-  }
+  if (col) RP.glideIntoView('cols', el, col, 'left', 0);
 }
 
 // Geometry: one column per group, side by side (a + at the end for a new
@@ -425,10 +414,12 @@ RP.updateLayerList = function() {
   // Scroll back where it was, then to a selection that's new since the last
   // build (picked on the canvas, say) so it isn't highlighted out of view
   el.scrollLeft = keep.left;
+  RP.resumeGlide('cols', el, 'left');
   var bodies = el.querySelectorAll ? el.querySelectorAll('.geo-col-body') : [];
   for (var nb = 0; nb < bodies.length; nb++) {
     var k = bodies[nb].getAttribute('data-col');
     if (keep.cols[k] != null) bodies[nb].scrollTop = keep.cols[k];
+    RP.resumeGlide('col' + k, bodies[nb], 'top');
   }
   if (RP.selectedLineId != null && RP.selectedLineId !== RP._listShownSel) scrollToGeoRow(RP.selectedLineId);
   RP._listShownSel = RP.selectedLineId;

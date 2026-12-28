@@ -278,6 +278,40 @@ RP.hoverActionId = null;   // route action list (moves, turns, checkpoints)
 // state. It has to survive being drawn over a bright photo of a
 // competition mat, so it stays close to opaque — much below this and the
 // preview simply is not visible on a light background.
+// ---- gliding scroll ----------------------------------------------------
+// Lists scroll smoothly to a selection. A list rebuilt mid-glide (a second
+// refresh right after the first) puts its scroll back and would cut the
+// glide short, so each glide's target is kept for a moment and the rebuild
+// carries it on. key names the box across rebuilds; prop is 'top' / 'left'.
+RP._glides = {};
+RP.glideTo = function(key, box, prop, to) {
+  RP._glides[key + ':' + prop] = { to: to, until: Date.now() + 800 };
+  if (box.scrollTo) { var o = { behavior: 'smooth' }; o[prop] = to; box.scrollTo(o); }
+  else box[prop === 'top' ? 'scrollTop' : 'scrollLeft'] = to;
+};
+// Glide box so el is in view (vertically, or horizontally for 'left'), by
+// where both are on screen - nothing to get wrong about padding or which
+// ancestor offsets are measured from. Already in view: nothing.
+RP.glideIntoView = function(key, box, el, prop, pad) {
+  if (!box || !el || !el.getBoundingClientRect) return;
+  pad = pad || 0;
+  var b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (prop === 'left') {
+    var l0 = b.left + box.clientLeft, l1 = l0 + box.clientWidth;
+    if (r.left < l0) RP.glideTo(key, box, 'left', box.scrollLeft + r.left - l0 - pad);
+    else if (r.right > l1) RP.glideTo(key, box, 'left', box.scrollLeft + r.right - l1 + pad);
+    return;
+  }
+  var t0 = b.top + box.clientTop, t1 = t0 + box.clientHeight;
+  if (r.top < t0) RP.glideTo(key, box, 'top', box.scrollTop + r.top - t0 - pad);
+  else if (r.bottom > t1) RP.glideTo(key, box, 'top', box.scrollTop + r.bottom - t1 + pad);
+};
+RP.resumeGlide = function(key, box, prop) {
+  var g = RP._glides[key + ':' + prop];
+  if (!g || Date.now() > g.until || !box.scrollTo) return;
+  var o = { behavior: 'smooth' }; o[prop] = g.to; box.scrollTo(o);
+};
+
 // ---- colours (Config > Appearance) -------------------------------------
 // Every colour the canvas uses for geometry and routes, set by hex code and
 // saved with the project. Sketch colours say what the solver thinks; route

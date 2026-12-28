@@ -603,3 +603,21 @@ input.invalid,select.invalid{border-color:var(--bad)!important;background:var(--
 #choice-dialog .cd-actions{display:flex;justify-content:flex-end}
 #save-status{border:none;cursor:pointer;white-space:nowrap}
 select:disabled{opacity:.5;cursor:not-allowed}
+
+/* Constraints: small tiles in a grid */
+#constraint-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:4px;padding-top:4px}
+#constraint-list>.sidebar-hint{grid-column:1/-1}
+.c-tile{position:relative;display:flex;align-items:center;gap:6px;min-width:0;height:30px;padding:0 8px;border:1px solid var(--border);
+  border-radius:var(--r-sm);background:var(--card-2);cursor:pointer;overflow:hidden;transition:background .12s,border-color .12s}
+.c-tile:hover{background:var(--card-3)}
+.c-tile.related{border-color:var(--primary-line);background:var(--primary-soft)}
+.c-tile.active{border-color:var(--primary);background:var(--primary-soft-2)}
+.c-tile .constraint-glyph{flex-shrink:0;display:inline-flex}
+.c-tile-text{flex:1;min-width:0;font-size:11.5px;color:var(--fg-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-tile.active .c-tile-text,.c-tile.related .c-tile-text{color:var(--fg)}
+.c-tile-del{position:absolute;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;width:28px;padding:0;border:none;
+  color:var(--muted);background:linear-gradient(to right,transparent,var(--card-3) 8px);transform:translateX(100%);opacity:0;
+  transition:transform .18s ease,opacity .18s ease}
+.c-tile:hover .c-tile-del{transform:translateX(0);opacity:1}
+.c-tile-del:hover{color:var(--bad)}
+.c-tile-del .ic{width:14px;height:14px}
