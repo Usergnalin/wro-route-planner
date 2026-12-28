@@ -1,5 +1,20 @@
 # Changes — 2026-12-28
 
+## Geometry rows: a move-to-current-group button; dragging reaches every column
+
+**Added**
+- In each row's hover tray, between the eye and the ✕: **move to the current
+  group** (the whole selection, if the row is part of it). Not shown on rows
+  already in it.
+
+**Changed**
+- Dragging rows to another group's column uses pointer events instead of
+  the browser's drag-and-drop: a label of what is moving (and how many)
+  follows the cursor, the target column lights up, and near the left or
+  right edge of the columns they scroll, so a group out of view can be
+  reached. The same in every browser. The click that ends a drag no longer
+  selects the row.
+
 ## Right-click: "Mark as obstacle" removed
 
 **Why:** Obstacles is a group now, so the entry did what the group already

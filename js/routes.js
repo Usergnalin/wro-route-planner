@@ -360,26 +360,7 @@ RP.updateLayerList = function() {
       gc.head.appendChild(del);
     }
 
-    // Drop rows here to move them into this group
-    gc.col.addEventListener('dragover', function(e) {
-      if (!RP._dragGeo) return;
-      e.preventDefault();
-      gc.col.classList.add('is-drop');
-    });
-    gc.col.addEventListener('dragleave', function(e) {
-      if (!gc.col.contains(e.relatedTarget)) gc.col.classList.remove('is-drop');
-    });
-    gc.col.addEventListener('drop', function(e) {
-      e.preventDefault();
-      gc.col.classList.remove('is-drop');
-      var ids = RP._dragGeo;
-      RP._dragGeo = null;
-      if (!ids || !ids.length) return;
-      RP.pushHistory(grp.isObstacles ? 'Mark obstacle' : 'Move to group');
-      RP.setGeometryGroupMany(ids, grp.id);
-      RP.updateLayerList(); RP.render();
-      if (RP.updateDocUI) RP.updateDocUI();
-    });
+    gc.col.dataset.gid = grp.id;       // a drop target for dragged rows (rowDrag)
 
     if (!members.length) {
       var empty = document.createElement('div');
@@ -434,13 +415,7 @@ function geoRow(line, name) {
   var div = document.createElement('div');
   div.className = 'layer-item' + (RP.selectedLineId === line.id ? ' active' : '');
   div.dataset.geoId = line.id;   // scroll target for RP.focusGeometryInList
-  div.draggable = true;
-  div.addEventListener('dragstart', function(e) {
-    var sel = RP.sketchSelection || [];
-    RP._dragGeo = sel.indexOf(line.id) >= 0 ? sel.filter(function(id) { return RP.constructionMeta[id]; }) : [line.id];
-    if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(line.id)); }
-  });
-  div.addEventListener('dragend', function() { RP._dragGeo = null; });
+  div.addEventListener('pointerdown', function(e) { rowDrag(e, line, name); });
 
   // `line.visible` is the EFFECTIVE value — the group gate is already
   // folded in by rebuildLines. So a line hidden by its group shows a
@@ -502,11 +477,113 @@ function geoRow(line, name) {
     RP.removeConstructionLine(line.id);
   };
 
+  // Into the current group (the selection with it, if this row is in it)
+  var cur = RP.currentGroup();
+  var mv = null;
+  if (cur && line.group !== cur.id) {
+    mv = document.createElement('button');
+    mv.className = 'layer-vis-btn geo-move-btn';
+    mv.innerHTML = RP.icon('folder-move');
+    mv.title = 'Move to "' + cur.name + '" (the current group)';
+    mv.onclick = function(e) {
+      e.stopPropagation();
+      moveRowsTo(dragTargets(line.id), cur);
+    };
+  }
+
   var tray = document.createElement('span');
   tray.className = 'geo-row-actions';
   tray.appendChild(eye);
+  if (mv) tray.appendChild(mv);
   tray.appendChild(del);
   div.appendChild(lbl);
   div.appendChild(tray);
   return div;
+}
+
+
+// What a row's drag or move button acts on: the whole selection if the row
+// is part of it, else just the row
+function dragTargets(id) {
+  var sel = RP.sketchSelection || [];
+  return sel.indexOf(id) >= 0 ? sel.filter(function(x) { return RP.constructionMeta[x]; }) : [id];
+}
+
+function moveRowsTo(ids, grp) {
+  ids = ids.filter(function(id) { var m = RP.constructionMeta[id]; return m && m.group !== grp.id; });
+  if (!ids.length) return;
+  RP.pushHistory(grp.isObstacles ? 'Mark obstacle' : 'Move to group');
+  RP.setGeometryGroupMany(ids, grp.id);
+  RP.updateLayerList(); RP.render();
+  if (RP.updateDocUI) RP.updateDocUI();
+}
+
+// Drag rows to another group's column. Pointer events rather than the
+// browser's drag-and-drop: the same in every browser, a label follows the
+// cursor, and the row of columns scrolls when the cursor nears its left or
+// right edge, so a column out of view can still be reached.
+function rowDrag(e, line, name) {
+  if (e.button !== 0 || (e.target.closest && e.target.closest('button'))) return;
+  var sx = e.clientX, sy = e.clientY, ghost = null, over = null, raf = 0, lastX = sx, lastY = sy;
+  var list = document.getElementById('layer-list');
+  var ids = null;
+  function targetCol(x, y) {
+    var el = document.elementFromPoint(x, y);
+    var col = el && el.closest ? el.closest('.geo-col') : null;
+    return col && col.dataset.gid ? col : null;
+  }
+  function edgeScroll() {
+    raf = 0;
+    if (!ghost || !list) return;
+    var r = list.getBoundingClientRect(), band = 48, v = 0;
+    if (lastX < r.left + band) v = -Math.ceil(14 * (r.left + band - lastX) / band);
+    else if (lastX > r.right - band) v = Math.ceil(14 * (lastX - (r.right - band)) / band);
+    if (v) { list.scrollLeft += v; hover(lastX, lastY); raf = requestAnimationFrame(edgeScroll); }
+  }
+  function hover(x, y) {
+    var col = targetCol(x, y);
+    if (col !== over) {
+      if (over) over.classList.remove('is-drop');
+      over = col;
+      if (over && Number(over.dataset.gid) !== line.group) over.classList.add('is-drop');
+    }
+  }
+  function move(ev) {
+    lastX = ev.clientX; lastY = ev.clientY;
+    if (!ghost) {
+      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
+      ids = dragTargets(line.id);
+      ghost = document.createElement('div');
+      ghost.className = 'geo-drag-ghost';
+      ghost.innerHTML = RP.icon(name.icon) + '<b>' + RP.escapeHtml(name.text) + '</b>' +
+                        (ids.length > 1 ? '<span>+' + (ids.length - 1) + ' more</span>' : '');
+      document.body.appendChild(ghost);
+      document.body.classList.add('geo-dragging');
+    }
+    ghost.style.left = (ev.clientX + 12) + 'px';
+    ghost.style.top = (ev.clientY + 10) + 'px';
+    hover(ev.clientX, ev.clientY);
+    if (!raf) raf = requestAnimationFrame(edgeScroll);
+  }
+  function up(ev) {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', up);
+    if (!ghost) return;                       // a click: the label's own
+    ghost.remove();
+    ghost = null;                             // ends the edge-scroll loop
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    ghost = null;                             // ends the edge-scroll loop
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    document.body.classList.remove('geo-dragging');
+    if (over) over.classList.remove('is-drop');
+    // The click that ends a drag isn't a selection click
+    window.addEventListener('click', function swallow(c) { c.stopPropagation(); c.preventDefault(); }, { capture: true, once: true });
+    var col = ev.type === 'pointerup' ? targetCol(ev.clientX, ev.clientY) : null;
+    var grp = col && RP.findGroup(Number(col.dataset.gid));
+    if (grp) moveRowsTo(ids, grp);
+  }
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
 }
