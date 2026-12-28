@@ -1,6 +1,6 @@
 # Changes — 2026-12-16
 
-## Faster solving: sparse factorisation, fewer iterations
+## Faster solving: sparse factorisation, fewer iterations, cheaper curves
 
 **Why:** on a full mat project (RM2026Prelims: 217 points, 292
 constraints, 434 parameters) a coincident took ~120 ms from click to move
@@ -22,6 +22,21 @@ all of it was dense O(n³) elimination of a matrix that is almost all zeros.
   and grows 10x per rejected step (was 4x, with 16 retries, was 12). The
   old start damped weak directions by up to ~1e8 against angle-weighted
   rows, so convergence crawled: a coincident took 10 iterations, now 2.
+
+- **Point on curve, ~10x cheaper:** finding the nearest point on a curve
+  (point_on_smooth, every solver step) integrated the curve from its start
+  ~86 times, each also recomputing the curve's shape (another integral).
+  Now the shape is computed once, the coarse samples come from one walk
+  along the curve, the search doesn't re-evaluate its middle, and the
+  Jacobian reuses the residual's nearest point. Same answer (to 1e-13 over
+  300 random curves). One such constraint was ~85% of a drag step on SQ3.
+
+**Measured, dragging every point** (this machine; a slower laptop ~3-4x):
+
+| | main: mean / worst move | now: mean / worst move |
+|---|---|---|
+| RM2026Prelims (217 points, 292 constraints) | 107 / 186 ms | 8 / 83 ms |
+| SQ3 (71 points, 6 curves, a point on a curve) | 30 / 114 ms | 5 / 32 ms |
 
 **Measured** (RM2026Prelims, this machine): solve on applying a coincident
 67 ms -> ~10 ms; a drag step 128 ms -> ~9 ms; results agree with the dense
