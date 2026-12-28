@@ -659,3 +659,9 @@ body.geo-dragging,body.geo-dragging *{cursor:grabbing !important;user-select:non
 #line-review .vd-actions{display:flex;justify-content:flex-end;gap:8px}
 #line-review .lr-check{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--fg-2);cursor:pointer}
 #line-review .lr-check input{accent-color:var(--primary)}
+
+/* Progress bar for slow work (js/ui/progress.js): a thin line under the top bar */
+#progress-bar{position:fixed;left:0;right:0;top:var(--topbar-h);height:3px;z-index:900;pointer-events:none;opacity:0;transition:opacity .25s}
+#progress-bar.active{opacity:1}
+#progress-bar.finishing{opacity:0;transition:opacity .3s .2s}
+#progress-bar .pb-fill{height:100%;width:0;background:var(--ok);box-shadow:0 0 6px rgba(127,220,156,.6);transition:width .25s ease-out}

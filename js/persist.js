@@ -91,15 +91,25 @@ function download(name) {
 // autosaving to it. Resolves to whether it opened.
 RP.openProject = function(file, handle) {
   return new Promise(function(resolve) {
-  function fail(msg) { RP.showMessage(msg, { title: 'Could not open the project' }); resolve(false); }
+  // Progress: reading the file (real), decoding its photo, setting it up
+  var job = RP.startJob ? RP.startJob('Opening the project', { immediate: true }).stage(0, 0.3, 300 + (file.size || 0) / 30000)
+                        : { set: function() {}, stage: function() { return this; }, done: function() {} };
+  function fail(msg) { job.done(); RP.showMessage(msg, { title: 'Could not open the project' }); resolve(false); }
   var reader = new FileReader();
+  reader.onprogress = function(ev) { if (ev && ev.lengthComputable) job.set(0.3 * ev.loaded / ev.total); };
   reader.onload = function(e) {
+    // parsing and setting up block the page: let it show the bar first
+    if (RP.afterPaint) RP.afterPaint(function() { opened(e); }); else opened(e);
+  };
+  function opened(e) {
     try {
       var data = JSON.parse(e.target.result);
       if (!data.imageData) { fail('Invalid file: no image data.'); return; }
+      job.stage(0.3, 0.9, 400 + data.imageData.length / 4000);
       var loaded = new Image();
       loaded.onerror = function() { fail('Invalid file: its image could not be read.'); };
-      loaded.onload = function() {
+      loaded.onload = function() { job.stage(0.9, 0.99, 500); RP.afterPaint ? RP.afterPaint(setUp) : setUp(); };
+      function setUp() {
         // Let go of the previous project's file BEFORE touching anything,
         // so autosave can never write this project over that one.
         RP.setProjectFile(null);
@@ -165,13 +175,14 @@ RP.openProject = function(file, handle) {
         if (handle) RP.setProjectFile(handle, file.lastModified);
         else RP.projectName = data.name || null;
         RP.markSaved();
+        job.done();
         resolve(true);
-      };
+      }
       loaded.src = data.imageData;
     } catch (err) {
       fail('Failed to parse JSON: ' + err.message);
     }
-  };
+  }
   reader.onerror = function() { fail('Could not read the file.'); };
   reader.readAsText(file);
   });
@@ -217,11 +228,20 @@ RP.openImage = function(dataUrl) {
 // Swap the photo under the project. Geometry is stored in photo pixels, so
 // rather than rescale every point and dimension, the new photo is drawn at
 // the old one's width (RP.imgNaturalW is the mat's size, not the file's).
+// The progress bar for decoding a photo: carries on the job that read the
+// file, if there is one (js/events.js), else its own
+function photoJob(dataUrl) {
+  var j = RP.photoJob;
+  if (j) { RP.photoJobTaken = true; RP.photoJob = null; return j; }
+  return RP.startJob ? RP.startJob('Reading the photo').stage(0, 0.97, 400 + dataUrl.length / 4000) : { done: function() {}, stage: function() { return this; } };
+}
+
 RP.replacePhoto = function(dataUrl) {
   return new Promise(function(resolve) {
-    var loaded = new Image();
-    loaded.onerror = function() { RP.showMessage('That image could not be read.'); resolve(false); };
+    var loaded = new Image(), job = photoJob(dataUrl);
+    loaded.onerror = function() { job.done(); RP.showMessage('That image could not be read.'); resolve(false); };
     loaded.onload = function() {
+      job.done();
       var w = loaded.naturalWidth || loaded.width, h = loaded.naturalHeight || loaded.height;
       var first = !RP.img;
       if (!first) RP.pushHistory('Replace photo');
@@ -246,9 +266,10 @@ RP.replacePhoto = function(dataUrl) {
 
 // Start a new, unsaved project on this photo.
 RP.loadImageFromDataUrl = function(dataUrl) {
-  var loaded = new Image();
-  loaded.onerror = function() { RP.showMessage('That image could not be read.'); };
+  var loaded = new Image(), job = photoJob(dataUrl);
+  loaded.onerror = function() { job.done(); RP.showMessage('That image could not be read.'); };
   loaded.onload = function() {
+    job.done();
     RP.setProjectFile(null);           // the old project keeps its file
     RP.setAutosave(true);
     RP.img = loaded;

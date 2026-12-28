@@ -71,12 +71,16 @@ RP.startLineDetection = function() {
   if (RP.activeDocId === RP.DOC_ROBOT) { RP.showMessage('Mat lines are found on the mat - switch to the Mat document.'); return; }
   if (RP.setTool) RP.setTool('constrain');
   var rv = RP.lineReview = { centres: [], edges: [], edgesOn: true, running: true };
+  // Progress: reading the photo, then the detector (no progress of its own:
+  // timed by the size of the image - about 3 s for a full mat at 2 px/mm)
+  rv.job = RP.startJob('Finding the mat lines', { immediate: true }).stage(0, 0.12, 900);
   showPanel();
-  // Let the panel paint before reading the photo
-  setTimeout(function() {
+  // Let the panel and the bar paint before reading the photo (which blocks)
+  RP.afterPaint(function() {
     var sample;
-    try { sample = samplePhoto(); } catch (e) { setStatus('Could not read the photo: ' + e.message); return; }
+    try { sample = samplePhoto(); } catch (e) { rv.job.done(); setStatus('Could not read the photo: ' + e.message); return; }
     var t0 = Date.now();
+    rv.job.stage(0.12, 0.97, 600 + 2800 * sample.image.width * sample.image.height / (4724 * 2286));
     detectInWorker(sample.image, sample.s).catch(function() {
       setStatus('Looking for lines… (the page pauses for a few seconds)');
       return new Promise(function(res) { setTimeout(function() { res(RP.LineDetect.detect(sample.image, sample.s)); }, 30); });
@@ -87,17 +91,20 @@ RP.startLineDetection = function() {
       function sc(p) { if (p && !(seen && seen.has(p))) { if (seen) seen.add(p); p.x *= sample.f; p.y *= sample.f; } }
       found.centres.concat(found.edges).forEach(function(q) { sc(q.a); sc(q.b); sc(q.v); q.off = false; });
       rv.centres = found.centres; rv.edges = found.edges; rv.running = false;
+      rv.job.done();
       rv.ms = Date.now() - t0;
       updatePanel();
       RP.render();
     }).catch(function(err) {
       rv.running = false;
+      rv.job.done();
       setStatus('Detection failed: ' + (err && err.message || err));
     });
-  }, 30);
+  });
 };
 
 RP.cancelLineDetection = function() {
+  if (RP.lineReview && RP.lineReview.job) RP.lineReview.job.done();
   RP.lineReview = null;
   var p = document.getElementById('line-review');
   if (p) p.remove();

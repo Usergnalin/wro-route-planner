@@ -91,6 +91,7 @@ var RP = window.RP || {};
   // may go on to clear or replace it. Resolves to true once it is on disk.
   function write(force) {
     var target = file, on = link, what = current(), text = RP.projectText();
+    var bar = RP.startJob ? RP.startJob('Saving').stage(0, 0.97, 200 + text.length / 20000) : null;
     var before = writing || Promise.resolve();
     var job = before.then(function() {
       return target.getFile();
@@ -120,6 +121,7 @@ var RP = window.RP || {};
       console.warn('Save failed:', err);
       return false;
     }).then(function(ok) {
+      if (bar) bar.done();
       if (writing === job) writing = null;
       RP.updateSaveStatus();
       return ok;

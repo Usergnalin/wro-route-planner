@@ -596,4 +596,18 @@ check('drawing preferences: line mode and edge pan, saved with the project, unkn
   assert(RP.drawPrefs.lineMode === 'drag' && RP.drawPrefs.edgePan === true, 'fallbacks');
 });
 
+check('progress jobs: a stage creeps on but never past its end; set moves it on; done finishes it', () => {
+  const RP = fresh();
+  const j = RP.startJob('Testing').stage(0.2, 0.6, 1);   // a 1 ms stage: already "over"
+  const v = RP._jobValue(j);
+  assert(v > 0.2 && v < 0.6, 'inside its stage: ' + v);
+  j.set(0.8);
+  assert(RP._jobValue(j) >= 0.8 && RP._jobValue(j) < 1, 'real progress counts, not yet 100%');
+  j.set(0.5);
+  assert(RP._jobValue(j) >= 0.8, 'never goes back');
+  assert(RP.jobsRunning() >= 1, 'running');
+  j.done();
+  assert(RP._jobValue(j) === 1, 'done is 100%');
+});
+
 if (!report()) process.exitCode = 1;
