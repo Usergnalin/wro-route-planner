@@ -331,27 +331,11 @@ RP.render = function() {
       }
 
       if (!inRouteMode && geoDrawn[seg.entityId]) {
-        // Sketch mode, on drawn geometry: the line itself takes the route's
-        // colour - solid, outlined, its tab with it - rather than a faded
-        // route stroke over a white line (the white showed through, and
-        // through a reversing leg's dashes). A selected or hovered line
-        // keeps its highlight.
-        if (!geoRank(seg.entityId)) {
-          ctx.save();
-          ctx.globalAlpha = 1;
-          strokeOutlined(segColor, 2 / RP.scale, function() {
-            var pp = arcRenderPts;
-            ctx.beginPath();
-            if (isArc) {
-              ctx.moveTo(pp[0].x, pp[0].y);
-              for (var ppi = 1; ppi < pp.length; ppi++) ctx.lineTo(pp[ppi].x, pp[ppi].y);
-            } else {
-              ctx.moveTo(na.x, na.y);
-              ctx.lineTo(nb.x, nb.y);
-            }
-          }, tabFor[seg.entityId]);
-          ctx.restore();
-        }
+        // Sketch mode shows sketch information only: the line under a leg
+        // keeps its solver-status colour (and its tab), with no route
+        // colour over it - driving direction is Route mode's to show. (A
+        // faded route stroke over the line tinted it, and blue-for-forward
+        // read as blue-for-fully-constrained.)
       } else {
         ctx.strokeStyle = segColor;
         ctx.fillStyle = segColor;

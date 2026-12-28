@@ -1,22 +1,22 @@
 # Changes — 2026-12-28
 
-## Fix: route-covered lines are solid in Sketch mode
+## Fix: Sketch mode shows sketch colours only
 
-**Why:** Sketch mode draws routes at 35% opacity over their (white) sketch
-lines, so a route-covered line was never a solid colour - pale, with white
-showing through, and white flecks in a reversing leg's dashes.
+**Why:** Sketch mode drew routes at 35% opacity over their sketch lines, so
+a line a route drives was tinted (pale, white showing through, white
+flecks in a reversing leg's dashes), and its route blue read as the
+solver's blue for "fully constrained". Driving direction is route
+information; Sketch mode should show sketch information.
 
-**Changed:** in Sketch mode a line or curve a route drives is drawn in the
-route's colour, solid and outlined, its tab with it; a selected or hovered
-one keeps its highlight.
+**Changed:** in Sketch mode a line or curve a route drives is drawn like
+any other geometry, in its solver-status colour, with no route colour over
+it. Route markers and labels still recede; Route mode is unchanged.
 
 **Also fixed:** legs and nodes off the old route graph's "longest path"
-were dimmed as if the code skipped them. It doesn't - code is generated
-from every move in order (resolver.js) - and a route that drives a line
-twice always left some real legs dimmed, in a second shade of blue. No leg
-is dimmed now: blue forward, orange reversing, as the legend says. Route
-markers and labels still recede. Route mode is unchanged (dashes there
-still mark reversing and teleport legs).
+were dimmed (in Route mode too) as if the code skipped them. It doesn't -
+code is generated from every move in order (resolver.js) - and a route
+that drives a line twice always left some real legs dimmed. No leg is
+dimmed now.
 
 ## Autosave to the project file; replacing the photo
 
