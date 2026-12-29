@@ -1,5 +1,18 @@
 # Changes — 2026-12-28
 
+## Route list like the geometry list; resizable side bars
+
+**Changed:** the route's action list reads like the geometry list: each move
+has its tool's icon (line or curve) and number, then just its length (and
+"rev", or the movement when it isn't what the geometry implies) - no
+parameters, they're in the panel. The eye and ✕ slide in from the right on
+hover. Turn rows no longer list parameters either.
+
+**Added:** the left and right side bars resize: drag their inner edge;
+double-click resets. The status bar under the canvas now shortens its long
+values (cursor position, sketch status) instead of running them together
+when it gets narrow.
+
 ## Turn, Trigger and Split: preview, and drag onto the route
 
 **Added:** hovering Turn, Trigger or Split (Route mode) draws a dashed ghost

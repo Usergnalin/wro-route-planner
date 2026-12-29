@@ -692,18 +692,19 @@ RP.updateActionList = function() {
       lbl.className = 'layer-item-label';
 
       if (isMove) {
-        glyph.textContent = String(moveNo);
-        var bits = [RP.MOVE_LABELS[act.move] || act.move];
-        // Length, because without it a back-and-forth section reads
-        // "Straight · Straight · Straight" with nothing to tell the rows
-        // apart — and this list, with its hover preview, is exactly the
-        // tool you reach for when the canvas is too crowded to click.
+        // The tool's icon and the move's number, then what tells rows apart:
+        // its length (a back-and-forth section is otherwise identical rows).
+        // The movement only when it isn't what the geometry implies, and no
+        // parameters - those are in the panel.
+        var ent = RP.sketch && RP.sketch.entities[act.entityId];
+        glyph.innerHTML = RP.icon(ent && ent.type === 'smooth' ? 'arc' : 'line');
+        var bits = [];
+        if (act.move !== RP.MOVE_FORWARD && act.move !== 'smooth') bits.push(RP.MOVE_LABELS[act.move] || act.move);
         var legMm = RP.moveLengthMm(act);
         if (legMm != null) bits.push(Math.round(legMm) + ' mm');
         if (act.reverse) bits.push('rev');
-        bits = bits.concat(RP.ownParamSummary(act));
         if (act.visible === false) bits.push('hidden');
-        lbl.textContent = bits.join(' · ');
+        lbl.innerHTML = '<b>' + moveNo + '</b>' + RP.escapeHtml(bits.join(' · '));
         if (act.visible === false) lbl.classList.add('is-off');
       } else if (RP.isTurnAction(act)) {
         var deg = RP.turnAngleFor(emitted, act);
@@ -721,7 +722,6 @@ RP.updateActionList = function() {
         } else {
           var parts = [RP.formatDeg(deg) + '°'];
           if (isTyped) parts.push('typed');
-          parts = parts.concat(RP.ownParamSummary(act));
           if (act.style && act.style !== RP.DEFAULT_TURN_STYLE) parts.push(act.style.replace('_', ' '));
           lbl.textContent = parts.join(' · ');
         }
@@ -744,6 +744,10 @@ RP.updateActionList = function() {
       };
 
       row.appendChild(glyph);
+      row.appendChild(lbl);
+      // Eye and ✕ slide in from the right on hover, as in the geometry list
+      var tray = document.createElement('span');
+      tray.className = 'geo-row-actions';
 
       // A move's own rendering can be hidden — independent of whether the
       // CONSTRUCTION line underneath is hidden — so two overlapping route
@@ -760,10 +764,8 @@ RP.updateActionList = function() {
           RP.setMoveProps(route.id, act.id, { visible: act.visible === false });
           RP.refreshRouteUI();
         };
-        row.appendChild(eye);
+        tray.appendChild(eye);
       }
-
-      row.appendChild(lbl);
 
       // Auto turns belong to their move and cannot be deleted on their own.
       var deletable = !(RP.isTurnAction(act) && act.angleMode === RP.TURN_AUTO);
@@ -777,8 +779,9 @@ RP.updateActionList = function() {
           RP.selectedActionId = act.id;
           RP.removeSelectedAction();
         };
-        row.appendChild(del);
+        tray.appendChild(del);
       }
+      if (tray.firstChild) row.appendChild(tray);
       list.appendChild(row);
     })(acts[i]);
   }

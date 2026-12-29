@@ -199,6 +199,36 @@ var RP = window.RP || {};
     if (dl && b) dl.querySelector('span').textContent = 'Download the latest copy';
   }
 
+  // ---- side bars: drag their inner edge to resize --------------------------
+  // The widths are the --left-w / --right-w the layout already uses; the
+  // canvas follows by itself (main.js watches its size). Double-click resets.
+  [['left-split', '--left-w', 1], ['right-split', '--right-w', -1]].forEach(function(cfg) {
+    var handle = document.getElementById(cfg[0]);
+    var side = document.getElementById(cfg[0] === 'left-split' ? 'left-sidebar' : 'right-sidebar');
+    if (!handle || !side) return;
+    var root = document.documentElement;
+    handle.addEventListener('pointerdown', function(e) {
+      e.preventDefault();
+      var startX = e.clientX, startW = side.getBoundingClientRect().width;
+      handle.classList.add('dragging');
+      document.body.classList.add('side-resizing');
+      function move(ev) {
+        var max = Math.max(200, window.innerWidth * 0.45);
+        var w = Math.max(180, Math.min(max, startW + cfg[2] * (ev.clientX - startX)));
+        root.style.setProperty(cfg[1], Math.round(w) + 'px');
+      }
+      function up() {
+        handle.classList.remove('dragging');
+        document.body.classList.remove('side-resizing');
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+      }
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
+    handle.addEventListener('dblclick', function() { root.style.removeProperty(cfg[1]); });
+  });
+
   // ---- geometry | constraints (or code) split ---------------------------
   // Drag the gap between the geometry panel and the one beside it. The
   // geometry panel takes a set width; the other one has the rest.
