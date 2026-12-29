@@ -1,5 +1,12 @@
 # Changes — 2026-12-28
 
+## Opening a project refreshes everything
+
+**Fixed:** opening a project over another one (in Route mode) left the
+action list, the selected action's panel and the simulation panel showing
+the previous project until something redrew them. Opening now clears what
+was selected or hovered and refreshes the Route mode side too.
+
 ## Wall align ends square to its wall - and you can pick the wall
 
 **Fixed:** after a wall align the robot's heading was the drawn heading

@@ -138,6 +138,14 @@ RP.openProject = function(file, handle) {
         }
 
         RP.activeRouteId = data.activeRouteId || (RP.routes.length > 0 ? RP.routes[0].id : null);
+        // Nothing picked or hovered carries over from the project before
+        RP.sketchSelection = [];
+        RP.selectedLineId = null;
+        RP.hoverActionId = null;
+        RP.hoverGeoId = null;
+        RP.canvasHoverId = null;
+        RP.wallPick = null;
+        RP.insertPreview = null;
         RP.robotConfig = data.robotConfig ? JSON.parse(JSON.stringify(data.robotConfig)) : RP.freshRobotConfig();
         // Older projects had a start marker; the route's first move is the start now
         delete RP.robotConfig.startPos;
@@ -172,6 +180,10 @@ RP.openProject = function(file, handle) {
         // edit), and fill the constraint panel (it read "No constraints yet")
         if (RP.solveSketch) RP.solveSketch();
         if (RP.refreshSketchUI) RP.refreshSketchUI();
+        // and the Route mode side: the action list and the selected action's
+        // panel showed the previous project until something redrew them
+        if (RP.refreshRouteUI) RP.refreshRouteUI();
+        if (RP.updateDocUI) RP.updateDocUI();
         RP.resetView();
         RP.render();
         if (handle) RP.setProjectFile(handle, file.lastModified);
