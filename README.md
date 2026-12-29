@@ -128,6 +128,7 @@ wro-route-planner/
 │                         dist/wro-planner.html for carrying around
 ├── AUDIT.md            # Detailed code audit with severity-ranked bugs (mostly resolved)
 ├── CHANGES.md          # Changelog: snap system rework + audit fix summary
+├── BRIDGE.md           # Robot bridge protocol: route times + Send to robot
 └── README.md           # This file
 ```
 
@@ -393,6 +394,13 @@ All modules extend the shared `window.RP` namespace. `core.js` initializes the n
 - [x] Route name/id off-by-one fixed
 - [x] Input validation on numeric fields
 - [x] All JS files pass `node --check`
+
+### Robot bridge
+
+Connect a robot bridge (Config > General > Robot bridge) and every action in
+the route list shows how long it takes, from your robot's own code, a moment
+after each change; Send to robot puts the code on the robot. The protocol is
+in [BRIDGE.md](./BRIDGE.md).
 
 ---
 

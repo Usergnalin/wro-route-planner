@@ -1,5 +1,26 @@
 # Changes — 2026-12-28
 
+## Robot bridge: route times, and Send to robot
+
+**Added:** Config > General > **Robot bridge** - the address of a small
+program next to the robot's own code (BRIDGE.md: the protocol, for any
+team's robot; the WRO2027 robot's is `tools/bridge.py` there). Connected,
+the route's code goes to it a moment after each change and comes back
+timed: each action's time sits at the right of its row in the route list,
+the total in the route's status line. `~` marks a guess (sensor-dependent),
+grey a time not yet checked against the real robot, `—` a line it left out
+(doesn't build) or a move that never ran; ⚠ in the status line points to a
+warning in its tooltip (e.g. the program ending with moves still queued).
+An answer for code that has since changed is dropped. **Send to robot**
+(code panel) asks, then has the bridge put the code into the robot program
+and build or upload it. The address is saved with the project.
+
+`RP.generateCodeWithMap(route)` gives the code with the action each line
+came from. js/ui/bridge.js.
+
+**Tests:** tests/bridge.js (line map, estimate, stale answers, errors,
+saved setting).
+
 ## Opening a project refreshes everything
 
 **Fixed:** opening a project over another one (in Route mode) left the

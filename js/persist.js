@@ -40,6 +40,7 @@ RP.projectData = function() {
     colors: Object.assign({}, RP.colors),
     matAdjust: Object.assign({}, RP.matAdjust),
     drawing: { lineMode: RP.drawPrefs.lineMode, edgePan: RP.drawPrefs.edgePan },
+    bridge: RP.bridgeSettings ? RP.bridgeSettings() : undefined,
     nextIds: { wp: RP.nextWpId, seg: RP.nextSegId, route: RP.nextRouteId,
                action: RP.nextActionId },
     activeRouteId: RP.activeRouteId
@@ -166,6 +167,8 @@ RP.openProject = function(file, handle) {
           if (RP.renderColorSettings) RP.renderColorSettings();
         }
         RP.setAutosave(data.autosave !== false);   // absent in older files: on
+        // A project without one keeps whatever bridge is connected
+        if (data.bridge && RP.applyBridgeSettings) RP.applyBridgeSettings(data.bridge);
         RP.ensureCodeConfig();  // backfill any fields missing from old saves
         RP.setRobotOverlay(false);
         RP.undoStack = [];

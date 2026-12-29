@@ -689,3 +689,13 @@ body.insert-dragging,body.insert-dragging *{cursor:copy!important;user-select:no
 .ap-wall{display:flex;align-items:center;gap:6px;min-width:0}
 .ap-wall small{color:var(--faint)}
 .ap-wall .sidebar-small-btn{width:auto;padding:3px 8px}
+
+/* Robot bridge (js/ui/bridge.js): times in the route list, Config row */
+#action-list .act-time{margin-left:auto;padding-left:6px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0}
+#action-list .act-time.is-stale{opacity:.45}
+#action-list .act-time.is-guess{font-style:italic}
+#action-list .act-time.is-unchecked{color:var(--faint)}
+.bridge-row{display:flex;gap:6px;align-items:center}
+.bridge-row input{width:220px}
+.bridge-status.is-ok{color:var(--ok)}
+.bridge-status.is-error{color:var(--bad)}

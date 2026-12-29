@@ -805,6 +805,7 @@ RP.initEvents = function() {
 
   if (RP.wireConstraintPanel) RP.wireConstraintPanel();
   if (RP.wireModeSwitch) RP.wireModeSwitch();
+  if (RP.wireBridgeControls) RP.wireBridgeControls();
 
   var btnField = document.getElementById('btn-field-boundary');
   if (btnField) {
