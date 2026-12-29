@@ -376,22 +376,26 @@ RP.removeSelectedAction = function() {
 
 // Insert in front of the current selection, or at the end when nothing is
 // selected — the same "where the cursor is" rule the action list follows.
-RP.addTurnHere = function() {
+// `before` (an action id, or null for the end) overrides that: dragging a
+// button onto the route (route-insert.js).
+function insertBefore(before) { return before !== undefined ? before : RP.selectedActionId; }
+
+RP.addTurnHere = function(before) {
   var route = RP.getActiveRoute();
   if (!route) return null;
   RP.pushHistory('Add turn');
-  var turn = RP.insertFixedTurn(route.id, RP.selectedActionId, { angle: 90 });
+  var turn = RP.insertFixedTurn(route.id, insertBefore(before), { angle: 90 });
   if (!turn) { RP.undoStack.pop(); return null; }
   RP.selectedActionId = turn.id;
   RP.refreshRouteUI();
   return turn;
 };
 
-RP.addCheckpointHere = function() {
+RP.addCheckpointHere = function(before) {
   var route = RP.getActiveRoute();
   if (!route) return null;
   RP.pushHistory('Add trigger');
-  var cp = RP.insertCheckpoint(route.id, RP.selectedActionId, 'trigger');
+  var cp = RP.insertCheckpoint(route.id, insertBefore(before), 'trigger');
   if (!cp) { RP.undoStack.pop(); return null; }
   RP.selectedActionId = cp.id;
   RP.refreshRouteUI();
@@ -401,11 +405,11 @@ RP.addCheckpointHere = function() {
 // Split the route at the selection: a new segment starts at the selected
 // action, so the previous one ends just before it. One decision, not two
 // that could contradict each other.
-RP.splitSegmentHere = function() {
+RP.splitSegmentHere = function(before) {
   var route = RP.getActiveRoute();
   if (!route) return null;
   RP.pushHistory('Split route');
-  var m = RP.insertSegmentMarker(route.id, RP.selectedActionId, null);
+  var m = RP.insertSegmentMarker(route.id, insertBefore(before), null);
   if (!m) { RP.undoStack.pop(); return null; }
   // Named at the moment it is created, while what it is for is still in
   // mind. Cancelling keeps the auto name rather than abandoning the split —
@@ -540,6 +544,7 @@ function renderSegmentRow(list, route, marker) {
 
   var row = document.createElement('div');
   row.className = 'layer-group-title seg-row';
+  if (marker) row.dataset.aid = marker.id;   // a drop target (route-insert.js)
 
   var eye = document.createElement('button');
   eye.className = 'layer-vis-btn';
@@ -678,6 +683,7 @@ RP.updateActionList = function() {
       row.className = (isMove ? 'layer-item' : 'action-sub') +
                       (RP.selectedActionId === act.id ? ' active' : '') +
                       (brk || breaks.before[act.id] ? ' at-break' : '');
+      row.dataset.aid = act.id;   // a drop target (route-insert.js)
 
       var glyph = document.createElement('span');
       glyph.className = 'constraint-glyph';
@@ -686,18 +692,19 @@ RP.updateActionList = function() {
       lbl.className = 'layer-item-label';
 
       if (isMove) {
-        glyph.textContent = String(moveNo);
-        var bits = [RP.MOVE_LABELS[act.move] || act.move];
-        // Length, because without it a back-and-forth section reads
-        // "Straight · Straight · Straight" with nothing to tell the rows
-        // apart — and this list, with its hover preview, is exactly the
-        // tool you reach for when the canvas is too crowded to click.
+        // The tool's icon and the move's number, then what tells rows apart:
+        // its length (a back-and-forth section is otherwise identical rows).
+        // The movement only when it isn't what the geometry implies, and no
+        // parameters - those are in the panel.
+        var ent = RP.sketch && RP.sketch.entities[act.entityId];
+        glyph.innerHTML = RP.icon(ent && ent.type === 'smooth' ? 'arc' : 'line');
+        var bits = [];
+        if (act.move !== RP.MOVE_FORWARD && act.move !== 'smooth') bits.push(RP.MOVE_LABELS[act.move] || act.move);
         var legMm = RP.moveLengthMm(act);
         if (legMm != null) bits.push(Math.round(legMm) + ' mm');
         if (act.reverse) bits.push('rev');
-        bits = bits.concat(RP.ownParamSummary(act));
         if (act.visible === false) bits.push('hidden');
-        lbl.textContent = bits.join(' · ');
+        lbl.innerHTML = '<b>' + moveNo + '</b>' + RP.escapeHtml(bits.join(' · '));
         if (act.visible === false) lbl.classList.add('is-off');
       } else if (RP.isTurnAction(act)) {
         var deg = RP.turnAngleFor(emitted, act);
@@ -715,7 +722,6 @@ RP.updateActionList = function() {
         } else {
           var parts = [RP.formatDeg(deg) + '°'];
           if (isTyped) parts.push('typed');
-          parts = parts.concat(RP.ownParamSummary(act));
           if (act.style && act.style !== RP.DEFAULT_TURN_STYLE) parts.push(act.style.replace('_', ' '));
           lbl.textContent = parts.join(' · ');
         }
@@ -738,6 +744,10 @@ RP.updateActionList = function() {
       };
 
       row.appendChild(glyph);
+      row.appendChild(lbl);
+      // Eye and ✕ slide in from the right on hover, as in the geometry list
+      var tray = document.createElement('span');
+      tray.className = 'geo-row-actions';
 
       // A move's own rendering can be hidden — independent of whether the
       // CONSTRUCTION line underneath is hidden — so two overlapping route
@@ -754,10 +764,8 @@ RP.updateActionList = function() {
           RP.setMoveProps(route.id, act.id, { visible: act.visible === false });
           RP.refreshRouteUI();
         };
-        row.appendChild(eye);
+        tray.appendChild(eye);
       }
-
-      row.appendChild(lbl);
 
       // Auto turns belong to their move and cannot be deleted on their own.
       var deletable = !(RP.isTurnAction(act) && act.angleMode === RP.TURN_AUTO);
@@ -771,8 +779,9 @@ RP.updateActionList = function() {
           RP.selectedActionId = act.id;
           RP.removeSelectedAction();
         };
-        row.appendChild(del);
+        tray.appendChild(del);
       }
+      if (tray.firstChild) row.appendChild(tray);
       list.appendChild(row);
     })(acts[i]);
   }
@@ -1002,6 +1011,11 @@ RP.wireModeSwitch = function() {
   if (addCp) addCp.addEventListener('click', function() { RP.addCheckpointHere(); });
   var addSeg = document.getElementById('btn-add-segment');
   if (addSeg) addSeg.addEventListener('click', function() { RP.splitSegmentHere(); });
+  if (RP.wireInsertButton) {
+    RP.wireInsertButton(addTurn, 'turn');
+    RP.wireInsertButton(addCp, 'trigger');
+    RP.wireInsertButton(addSeg, 'split');
+  }
   RP.updateModeUI();
   RP.updateRouteModePanel();
 };

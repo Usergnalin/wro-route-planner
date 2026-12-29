@@ -114,16 +114,17 @@
       <div id="action-list"></div>
       <div class="action-bar">
         <button id="btn-add-turn" class="sidebar-small-btn"
-                title="Insert an extra turn before the selected action"><i data-icon="turn"></i><span>Turn</span></button>
+                title="Insert an extra turn before the selected action - or drag onto the route"><i data-icon="turn"></i><span>Turn</span></button>
         <button id="btn-add-checkpoint" class="sidebar-small-btn"
-                title="Insert a trigger - runs a custom action at that point - before the selected action"><i data-icon="checkpoint"></i><span>Trigger</span></button>
+                title="Insert a trigger - runs a custom action at that point - before the selected action - or drag onto the route"><i data-icon="checkpoint"></i><span>Trigger</span></button>
         <button id="btn-add-segment" class="sidebar-small-btn"
-                title="Start a new segment at the selected action"><i data-icon="split"></i><span>Split</span></button>
+                title="Start a new segment at the selected action - or drag onto the route"><i data-icon="split"></i><span>Split</span></button>
         <button id="btn-reverse-route" class="sidebar-small-btn"
                 title="Walk the whole route the other way"><i data-icon="reverse"></i><span>Reverse</span></button>
       </div>
     </section>
   </aside>
+  <div class="side-split" id="left-split" title="Drag to resize · double-click resets"></div>
 
   <!-- Canvas, with a status bar under it -->
   <main id="canvas-col">
@@ -145,17 +146,18 @@
          not worked in, so they live in one line under the canvas and the
          sidebar is left for whatever is selected. -->
     <footer id="status-bar">
-      <span class="sb-item" title="Active tool"><span class="sb-k">Tool</span><span id="info-tool">Construction</span></span>
+      <span class="sb-item sb-flex" title="Active tool"><span class="sb-k">Tool</span><span id="info-tool">Construction</span></span>
       <span class="sb-item" title="Snap"><span class="sb-k">Snap</span><span id="info-snap">On</span></span>
-      <span class="sb-item sb-num" title="Cursor position"><span class="sb-k">Hover</span><span id="info-hover">-</span></span>
-      <span class="sb-item sb-num" title="Last click"><span class="sb-k">Click</span><span id="info-click">-</span></span>
+      <span class="sb-item sb-num sb-flex" title="Cursor position"><span class="sb-k">Hover</span><span id="info-hover">-</span></span>
+      <span class="sb-item sb-num sb-flex" title="Last click"><span class="sb-k">Click</span><span id="info-click">-</span></span>
       <span class="sb-spacer"></span>
       <span class="sb-item"><span class="sb-k">Lines</span><span id="info-lines">0</span></span>
       <span class="sb-item"><span class="sb-k">Elements</span><span id="info-routes">0</span></span>
-      <span class="sb-item"><span class="sb-k">Sketch</span><span id="info-dof">-</span></span>
+      <span class="sb-item sb-flex"><span class="sb-k">Sketch</span><span id="info-dof">-</span></span>
       <span class="sb-item"><span class="sb-k">Scale</span><span id="info-calib-status">Not set</span></span>
     </footer>
   </main>
+  <div class="side-split" id="right-split" title="Drag to resize · double-click resets"></div>
 
   <!-- Right sidebar: whatever is selected -->
   <aside id="right-sidebar">
@@ -336,6 +338,7 @@
 <script src="js/ui/edge-pan.js"></script>
 <script src="js/ui/line-review.js"></script>
 <script src="js/ui/route-ui.js"></script>
+<script src="js/ui/route-insert.js"></script>
 <script src="js/ui/params-ui.js"></script>
 <script src="js/ui/sim-ui.js"></script>
 <script src="js/events.js"></script>

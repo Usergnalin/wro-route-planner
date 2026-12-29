@@ -225,7 +225,9 @@ canvas{display:block;width:100%;height:100%}
 /* Status bar: glanceable readouts. */
 #status-bar{display:flex;align-items:center;gap:16px;height:26px;padding:0 12px;background:var(--surface);
   border-top:1px solid var(--border);font-size:11.5px;color:var(--fg-2);white-space:nowrap;overflow:hidden;flex-shrink:0}
-.sb-item{display:inline-flex;gap:6px;align-items:baseline;min-width:0}
+.sb-item{display:inline-flex;gap:6px;align-items:baseline;flex-shrink:0}
+.sb-item.sb-flex{flex-shrink:1;min-width:0;overflow:hidden}
+.sb-flex>span:last-child{overflow:hidden;text-overflow:ellipsis}
 .sb-k{color:var(--faint);font-weight:600}
 .sb-num span:last-child{font-family:var(--mono);font-size:11px;font-variant-numeric:tabular-nums}
 .sb-spacer{flex:1}
@@ -259,8 +261,14 @@ canvas{display:block;width:100%;height:100%}
 .geo-row-actions{position:absolute;right:0;top:0;bottom:0;display:flex;align-items:center;gap:2px;padding:0 4px 0 14px;
   background:linear-gradient(to right,transparent,var(--card-2) 12px);transform:translateX(100%);opacity:0;
   transition:transform .18s ease,opacity .18s ease;pointer-events:none}
-.geo-col .layer-item:hover .geo-row-actions{transform:translateX(0);opacity:1;pointer-events:auto}
-.geo-col .layer-item.active .geo-row-actions{background:linear-gradient(to right,transparent,var(--card-3) 12px)}
+.geo-col .layer-item:hover .geo-row-actions,#action-list .layer-item:hover .geo-row-actions,#action-list .action-sub:hover .geo-row-actions{transform:translateX(0);opacity:1;pointer-events:auto}
+.geo-col .layer-item.active .geo-row-actions,#action-list .active .geo-row-actions{background:linear-gradient(to right,transparent,var(--card-3) 12px)}
+/* The route's action list: rows like the geometry list's (route-ui.js) */
+#action-list .layer-item,#action-list .action-sub{overflow:hidden}
+#action-list .layer-del-btn{position:static;margin:0;box-shadow:none;background:transparent}
+#action-list .layer-item .constraint-glyph .ic{width:14px;height:14px;color:var(--muted)}
+#action-list .layer-item-label b{font-weight:600;color:var(--fg);display:inline-block;min-width:18px;margin-right:4px}
+#action-list .layer-item-label.is-off b{color:var(--faint)}
 .geo-row-actions .layer-del-btn{opacity:1;pointer-events:auto}
 .geo-col-head:hover .layer-del-btn{opacity:1;pointer-events:auto}
 .geo-col-add{flex:0 0 40px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--border-strong);
@@ -272,6 +280,11 @@ canvas{display:block;width:100%;height:100%}
 #dock-split::after{content:"";position:absolute;top:50%;left:2px;width:4px;height:44px;margin-top:-22px;border-radius:4px;background:transparent;transition:background .15s}
 #dock-split:hover::after,#dock-split.dragging::after{background:var(--primary-line)}
 #panel-geometry.sized{flex:none}
+/* The side bars' inner edges: drag to resize (chrome.js) */
+.side-split{flex:0 0 6px;margin:0 -3px;align-self:stretch;cursor:ew-resize;position:relative;z-index:5}
+.side-split::after{content:"";position:absolute;top:50%;left:1px;width:4px;height:44px;margin-top:-22px;border-radius:4px;background:transparent;transition:background .15s}
+.side-split:hover::after,.side-split.dragging::after{background:var(--primary-line)}
+body.side-resizing,body.side-resizing *{cursor:ew-resize!important;user-select:none}
 #geo-route-eye{margin-left:auto}
 #geo-route-eye.is-off{color:var(--faint)}
 .layer-group-title{display:flex;align-items:center;gap:4px;color:var(--faint);font-size:10.5px;font-weight:700;text-transform:uppercase;
@@ -665,3 +678,9 @@ body.geo-dragging,body.geo-dragging *{cursor:grabbing !important;user-select:non
 #progress-bar.active{opacity:1}
 #progress-bar.finishing{opacity:0;transition:opacity .3s .2s}
 #progress-bar .pb-fill{height:100%;width:0;background:var(--ok);box-shadow:0 0 6px rgba(127,220,156,.6);transition:width .25s ease-out}
+
+/* Turn / Trigger / Split dragged onto the route (route-insert.js) */
+#btn-add-turn,#btn-add-checkpoint,#btn-add-segment{touch-action:none}
+body.insert-dragging,body.insert-dragging *{cursor:copy!important;user-select:none}
+#action-list .insert-ghost{display:flex;align-items:center;justify-content:center;height:26px;margin:2px 4px;border:1.5px dashed var(--primary-line);border-radius:8px;background:var(--primary-soft);color:var(--primary);pointer-events:none}
+#action-list .insert-ghost .ic{width:16px;height:16px}
