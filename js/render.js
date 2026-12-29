@@ -788,6 +788,7 @@ RP.render = function() {
   if (RP.drawSketchOverlay) RP.drawSketchOverlay(ctx);
   if (RP.drawGeoTabs) RP.drawGeoTabs(ctx);   // the hovered tab's name
   if (RP.drawLineReview) RP.drawLineReview(ctx);   // Detect mat lines, under review
+  if (RP.drawInsertPreview) RP.drawInsertPreview(ctx);   // Turn / Trigger / Split, hovered or dragged
 
   ctx.restore();
 

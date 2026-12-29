@@ -376,22 +376,26 @@ RP.removeSelectedAction = function() {
 
 // Insert in front of the current selection, or at the end when nothing is
 // selected — the same "where the cursor is" rule the action list follows.
-RP.addTurnHere = function() {
+// `before` (an action id, or null for the end) overrides that: dragging a
+// button onto the route (route-insert.js).
+function insertBefore(before) { return before !== undefined ? before : RP.selectedActionId; }
+
+RP.addTurnHere = function(before) {
   var route = RP.getActiveRoute();
   if (!route) return null;
   RP.pushHistory('Add turn');
-  var turn = RP.insertFixedTurn(route.id, RP.selectedActionId, { angle: 90 });
+  var turn = RP.insertFixedTurn(route.id, insertBefore(before), { angle: 90 });
   if (!turn) { RP.undoStack.pop(); return null; }
   RP.selectedActionId = turn.id;
   RP.refreshRouteUI();
   return turn;
 };
 
-RP.addCheckpointHere = function() {
+RP.addCheckpointHere = function(before) {
   var route = RP.getActiveRoute();
   if (!route) return null;
   RP.pushHistory('Add trigger');
-  var cp = RP.insertCheckpoint(route.id, RP.selectedActionId, 'trigger');
+  var cp = RP.insertCheckpoint(route.id, insertBefore(before), 'trigger');
   if (!cp) { RP.undoStack.pop(); return null; }
   RP.selectedActionId = cp.id;
   RP.refreshRouteUI();
@@ -401,11 +405,11 @@ RP.addCheckpointHere = function() {
 // Split the route at the selection: a new segment starts at the selected
 // action, so the previous one ends just before it. One decision, not two
 // that could contradict each other.
-RP.splitSegmentHere = function() {
+RP.splitSegmentHere = function(before) {
   var route = RP.getActiveRoute();
   if (!route) return null;
   RP.pushHistory('Split route');
-  var m = RP.insertSegmentMarker(route.id, RP.selectedActionId, null);
+  var m = RP.insertSegmentMarker(route.id, insertBefore(before), null);
   if (!m) { RP.undoStack.pop(); return null; }
   // Named at the moment it is created, while what it is for is still in
   // mind. Cancelling keeps the auto name rather than abandoning the split —
@@ -1002,6 +1006,11 @@ RP.wireModeSwitch = function() {
   if (addCp) addCp.addEventListener('click', function() { RP.addCheckpointHere(); });
   var addSeg = document.getElementById('btn-add-segment');
   if (addSeg) addSeg.addEventListener('click', function() { RP.splitSegmentHere(); });
+  if (RP.wireInsertButton) {
+    RP.wireInsertButton(addTurn, 'turn');
+    RP.wireInsertButton(addCp, 'trigger');
+    RP.wireInsertButton(addSeg, 'split');
+  }
   RP.updateModeUI();
   RP.updateRouteModePanel();
 };

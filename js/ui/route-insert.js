@@ -1,0 +1,194 @@
+/* ========================================================================
+   route-insert.js - Turn, Trigger and Split (route mode): show where they
+   go, and drag them to where they should.
+
+   Hovering one of the buttons draws a ghost of what a click would add,
+   where it would add it: in front of the selected action, or at the end
+   when nothing is selected (RP.addTurnHere and friends).
+
+   Dragging from a button onto the mat places it instead: the ghost snaps
+   to the nearest junction of the route - the start of a move, or the end
+   of the route - and letting go there inserts it in front of that move.
+   Letting go away from the route, or Esc, adds nothing.
+   ======================================================================== */
+var RP = window.RP || {};
+
+RP.insertPreview = null;     // { kind, before, x, y, heading } while one shows
+
+var INSERT_SNAP_PX = 80;     // a drag snaps to a junction this close, on screen
+var INSERT_DRAG_PX = 5;      // movement that turns a press into a drag
+
+RP.INSERT_KINDS = {
+  turn:    { label: 'Turn',    add: function(before) { return RP.addTurnHere(before); } },
+  trigger: { label: 'Trigger', add: function(before) { return RP.addCheckpointHere(before); } },
+  split:   { label: 'Split',   add: function(before) { return RP.splitSegmentHere(before); } }
+};
+
+// Every place an action can go, in route order: in front of each move (at
+// its entry), and the end of the route (the last move's exit). A split
+// can't start the route or come after the last move - there'd be nothing
+// in front of it or nothing in it.
+RP.insertSlots = function(route, kind) {
+  var out = [];
+  if (!route || !RP.sketch || !RP.resolveTimeline) return out;
+  var tl = RP.resolveTimeline(route);
+  if (!tl.ok) return out;
+  var moves = tl.items.filter(function(it) { return it.kind === 'move'; });
+  moves.forEach(function(it, i) {
+    if (kind === 'split' && i === 0) return;
+    out.push({ before: it.action.id, x: it.a.x, y: it.a.y, heading: it.entryHeading });
+  });
+  var last = moves[moves.length - 1];
+  if (last && kind !== 'split')
+    out.push({ before: null, x: last.b.x, y: last.b.y, heading: last.exitHeading });
+  return out;
+};
+
+// Where a click on the button would put it: in front of `before` (an action
+// id, or null for the end) - at the next move's entry, or failing that the
+// last move's exit, as RP.anchorPointFor places it.
+RP.insertSlotFor = function(route, before) {
+  if (!route || !RP.sketch || !RP.resolveTimeline) return null;
+  var tl = RP.resolveTimeline(route);
+  if (!tl.ok) return null;
+  var acts = RP.routeActions(route);
+  var at = before != null ? RP.actionIndex(route, before) : -1;
+  if (at < 0) at = acts.length;
+  var pos = {};
+  tl.items.forEach(function(it) { pos[it.action.id] = it; });
+  for (var f = at; f < acts.length; f++) {
+    var nx = pos[acts[f].id];
+    if (nx && nx.kind === 'move') return { before: before, x: nx.a.x, y: nx.a.y, heading: nx.entryHeading };
+  }
+  for (var b = Math.min(at, acts.length) - 1; b >= 0; b--) {
+    var pv = pos[acts[b].id];
+    if (pv && pv.kind === 'move') return { before: before, x: pv.b.x, y: pv.b.y, heading: pv.exitHeading };
+  }
+  return null;
+};
+
+// The slot nearest an image point, if it is within INSERT_SNAP_PX on screen
+RP.nearestInsertSlot = function(route, kind, ix, iy) {
+  var best = null, bestD = INSERT_SNAP_PX / (RP.scale || 1);
+  RP.insertSlots(route, kind).forEach(function(s) {
+    var d = Math.hypot(s.x - ix, s.y - iy);
+    if (d < bestD) { bestD = d; best = s; }
+  });
+  return best;
+};
+
+function setPreview(p) {
+  var was = RP.insertPreview;
+  RP.insertPreview = p;
+  if (was || p) RP.render();
+}
+
+// The ghost: dashed and see-through, so it reads as "would be", not "is"
+RP.drawInsertPreview = function(ctx) {
+  var p = RP.insertPreview;
+  if (!p || RP.editMode !== 'route') return;
+  var s = RP.scale || 1, r = (RP.ACTION_MARKER_R || 9) / s;
+  var col = RP.HOVER_ROUTE_COLOR || '#ffcc44';
+  var h = p.heading != null ? p.heading * Math.PI / 180 : 0;
+  ctx.save();
+  ctx.globalAlpha = 0.9;
+  ctx.setLineDash([4 / s, 3 / s]);
+  ctx.lineWidth = 2 / s;
+  ctx.strokeStyle = col;
+  ctx.fillStyle = 'rgba(20,20,24,0.6)';
+  if (p.kind === 'turn') {
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // a quarter sweep from the heading: the 90° a new turn starts with
+    ctx.beginPath(); ctx.arc(p.x, p.y, r + 5 / s, h, h + Math.PI / 2); ctx.stroke();
+  } else if (p.kind === 'trigger') {
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y - r); ctx.lineTo(p.x + r, p.y); ctx.lineTo(p.x, p.y + r); ctx.lineTo(p.x - r, p.y);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else {
+    // a cut across the route
+    var nx = -Math.sin(h), ny = Math.cos(h), L = r * 1.8;
+    ctx.setLineDash([]);
+    ctx.lineWidth = 3 / s;
+    ctx.beginPath(); ctx.moveTo(p.x - nx * L, p.y - ny * L); ctx.lineTo(p.x + nx * L, p.y + ny * L); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  var label = '+ ' + RP.INSERT_KINDS[p.kind].label;
+  ctx.font = 'bold ' + (11 / s) + 'px -apple-system, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3 / s;
+  ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+  ctx.strokeText(label, p.x + r * 2, p.y - r * 1.6);
+  ctx.fillStyle = col;
+  ctx.fillText(label, p.x + r * 2, p.y - r * 1.6);
+  ctx.restore();
+};
+
+function overCanvas(e) {
+  var wrap = RP.dom && RP.dom.wrap;
+  if (!wrap) return false;
+  var rc = wrap.getBoundingClientRect();
+  return e.clientX >= rc.left && e.clientX <= rc.right && e.clientY >= rc.top && e.clientY <= rc.bottom;
+}
+
+// Hover previews and drag-to-place for one button
+RP.wireInsertButton = function(btn, kind) {
+  if (!btn) return;
+  var press = null, suppressClick = false;
+
+  function hoverPreview() {
+    if (press && press.dragging) return;
+    var slot = RP.insertSlotFor(RP.getActiveRoute(), RP.selectedActionId);
+    setPreview(slot ? Object.assign({ kind: kind }, slot) : null);
+  }
+  function end(e, drop) {
+    if (!press) return;
+    var was = press;
+    press = null;
+    document.body.classList.remove('insert-dragging');
+    document.removeEventListener('keydown', onKey, true);
+    if (!was.dragging) return;
+    suppressClick = true;
+    setTimeout(function() { suppressClick = false; }, 0);
+    var p = RP.insertPreview;
+    setPreview(null);
+    if (drop && p && overCanvas(e)) {
+      RP.INSERT_KINDS[kind].add(p.before);
+      if (RP.updateRouteModePanel) RP.updateRouteModePanel();
+    }
+  }
+  function onKey(e) {
+    if (e.key === 'Escape' && press) { e.preventDefault(); e.stopPropagation(); end(e, false); }
+  }
+
+  btn.addEventListener('pointerenter', hoverPreview);
+  btn.addEventListener('pointerleave', function() { if (!press) setPreview(null); });
+  btn.addEventListener('pointerdown', function(e) {
+    if (e.button !== 0 || btn.disabled) return;
+    press = { x: e.clientX, y: e.clientY, dragging: false };
+    try { btn.setPointerCapture(e.pointerId); } catch (err) { /* old browsers */ }
+    document.addEventListener('keydown', onKey, true);
+  });
+  btn.addEventListener('pointermove', function(e) {
+    if (!press) return;
+    if (!press.dragging) {
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < INSERT_DRAG_PX) return;
+      press.dragging = true;
+      document.body.classList.add('insert-dragging');
+    }
+    var slot = null;
+    if (overCanvas(e)) {
+      var ip = RP.screenToImage(e.clientX, e.clientY);
+      slot = RP.nearestInsertSlot(RP.getActiveRoute(), kind, ip.x, ip.y);
+    }
+    setPreview(slot ? Object.assign({ kind: kind }, slot) : null);
+  });
+  btn.addEventListener('pointerup', function(e) { end(e, true); });
+  btn.addEventListener('pointercancel', function(e) { end(e, false); });
+  // A drag ends in a click on the button in some browsers: that one isn't one
+  btn.addEventListener('click', function(e) {
+    if (suppressClick) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+    // after a click the selection moves to the new action: preview from there
+    setTimeout(function() { if (btn.matches && btn.matches(':hover')) hoverPreview(); }, 0);
+  }, true);
+};

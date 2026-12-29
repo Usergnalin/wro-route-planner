@@ -932,4 +932,40 @@ check('kept segments keep the headings they have in the whole route', () => {
     'the corner turn should be identical, got ' + partTurn + ' vs ' + wholeTurn);
 });
 
+// ---- Turn / Trigger / Split: preview and drag-to-place ----------------
+check('insert slots: one at each move entry and the route end; split skips the first and the end', () => {
+  const RP = fresh();
+  const { route, moves } = fourLegs(RP);
+  const slots = RP.insertSlots(route, 'turn');
+  assert(slots.length === 5, 'four entries and the end, got ' + slots.length);
+  assert(slots[1].before === moves[1].id && slots[1].x === 100 && slots[1].y === 0, 'slot 1 at the second move\'s entry');
+  assert(slots[4].before === null && slots[4].x === 300 && slots[4].y === 100, 'the end at the last exit');
+  const split = RP.insertSlots(route, 'split');
+  assert(split.length === 3 && split[0].before === moves[1].id, 'split: the three inner junctions');
+});
+
+check('the click preview sits where the button would insert', () => {
+  const RP = fresh();
+  const { route, moves } = fourLegs(RP);
+  RP.selectedActionId = moves[2].id;
+  const s = RP.insertSlotFor(route, RP.selectedActionId);
+  assert(s.x === 200 && s.y === 0, 'in front of the selected move, got ' + s.x + ',' + s.y);
+  const end = RP.insertSlotFor(route, null);
+  assert(end.x === 300 && end.y === 100, 'nothing selected: the end');
+});
+
+check('a drop snaps to the nearest junction, and inserts in front of that move', () => {
+  const RP = fresh();
+  const { route, moves } = fourLegs(RP);
+  RP.selectedActionId = moves[0].id;     // a drop ignores the selection
+  const slot = RP.nearestInsertSlot(route, 'trigger', 205, 8);
+  assert(slot && slot.before === moves[2].id, 'nearest is the third move\'s entry');
+  assert(RP.nearestInsertSlot(route, 'trigger', 200, 500) === null, 'nothing that far away');
+  const cp = RP.addCheckpointHere(slot.before);
+  const acts = RP.routeActions(route);
+  assert(acts.indexOf(cp) < acts.indexOf(moves[2]) && acts.indexOf(cp) > acts.indexOf(moves[1]), 'between moves 2 and 3');
+  const t = RP.addTurnHere(null);
+  assert(RP.routeActions(route).slice(-1)[0] === t, 'before null: the end');
+});
+
 if (!report()) process.exitCode = 1;

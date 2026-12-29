@@ -665,3 +665,7 @@ body.geo-dragging,body.geo-dragging *{cursor:grabbing !important;user-select:non
 #progress-bar.active{opacity:1}
 #progress-bar.finishing{opacity:0;transition:opacity .3s .2s}
 #progress-bar .pb-fill{height:100%;width:0;background:var(--ok);box-shadow:0 0 6px rgba(127,220,156,.6);transition:width .25s ease-out}
+
+/* Turn / Trigger / Split dragged onto the route (route-insert.js) */
+#btn-add-turn,#btn-add-checkpoint,#btn-add-segment{touch-action:none}
+body.insert-dragging,body.insert-dragging *{cursor:copy!important;user-select:none}
