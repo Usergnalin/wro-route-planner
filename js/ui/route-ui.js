@@ -446,6 +446,36 @@ RP.turnAngleFor = function(emitted, turnAction) {
   return null;
 };
 
+// Picking a wall align's wall on the mat (the move panel's Pick): the move
+// being picked for, or null
+RP.wallPick = null;
+
+// The line nearest (ix, iy) within a few pixels - any line, mat lines and
+// walls included - or null
+RP.wallPickAt = function(ix, iy) {
+  var best = null, bestSq = Math.pow(RP.snapThresholdImg(8), 2);
+  (RP.lines || []).forEach(function(l) {
+    if (l.visible === false) return;
+    var d = RP.entityDistSq(RP.sketch, l.id, ix, iy);
+    if (d < bestSq) { bestSq = d; best = l.id; }
+  });
+  return best;
+};
+
+// Set the wall for the move being picked for; ends the pick either way
+RP.finishWallPick = function(lineId) {
+  var moveId = RP.wallPick;
+  RP.wallPick = null;
+  RP.wallPickHover = null;
+  if (moveId != null && lineId != null) {
+    var route = RP.getActiveRoute();
+    RP.pushHistory('Pick wall');
+    RP.setMoveProps(route.id, moveId, { wallId: lineId });
+    RP.selectedActionId = moveId;
+  }
+  RP.refreshRouteUI();
+};
+
 RP.updateSelectedMove = function(props) {
   var route = RP.getActiveRoute();
   if (!route || RP.selectedMoveId == null) return false;
@@ -952,14 +982,21 @@ RP.renderMoveParams = function(host, el) {
     }
   }
   if (el.move === 'wall_align') {
-    // Naming the wall matters now that nothing snaps to it: this is the
-    // line the simulator credits the align with squaring against, and it
-    // is the one place that guess is visible before it affects anything.
+    // The wall it squares against sets the heading it ends with, so it is
+    // named here, highlighted on the mat, and can be picked when the guess
+    // (a constraint, or the nearest wall) is the wrong one.
     var wId = RP.wallAlignTarget ? RP.wallAlignTarget(sk, el) : null;
-    var wMeta = wId != null ? RP.constructionMeta[wId] : null;
-    html += '<div class="sidebar-hint">Ends exactly where you drew it — draw the ' +
-            'end point where the turning centre should come to rest. Squares against <b>' +
-            (wMeta ? (wMeta.label || ('#' + wId)) : 'no wall found') + '</b>.</div>';
+    var picked = el.wallId != null && wId === el.wallId;
+    var picking = RP.wallPick === el.id;
+    html += '<div class="ap-row"><span>Wall</span><span class="ap-wall">' +
+            '<b>' + (wId != null ? RP.geoShortName(wId) : 'none found') + '</b>' +
+            (picked ? '' : ' <small>auto</small>') +
+            '<button id="ap-wall-pick" class="sidebar-small-btn' + (picking ? ' active' : '') + '" title="Click the wall on the mat (Esc cancels)">' +
+            (picking ? 'Click a line…' : 'Pick') + '</button>' +
+            (picked ? '<button id="ap-wall-auto" class="sidebar-small-btn" title="Back to the wall it finds itself">Auto</button>' : '') +
+            '</span></div>';
+    html += '<div class="sidebar-hint">Ends exactly where you drew it, square to its wall - draw the ' +
+            'end point where the turning centre should come to rest.</div>';
   }
   if (el.move === 'teleport') {
     html += '<label class="ap-row"><span>Name</span><input type="text" id="ap-teleport" ' +
@@ -984,6 +1021,11 @@ RP.renderMoveParams = function(host, el) {
     var v = parseFloat(this.value);
     RP.updateSelectedMove({ offset: isFinite(v) ? v : 0 });
   });
+  elpOn('ap-wall-pick', 'click', function() {
+    RP.wallPick = RP.wallPick === el.id ? null : el.id;
+    RP.refreshRouteUI();
+  });
+  elpOn('ap-wall-auto', 'click', function() { RP.updateSelectedMove({ wallId: null }); });
   elpOn('ap-teleport', 'change', function() {
     RP.updateSelectedMove({ teleportName: this.value || null });
   });

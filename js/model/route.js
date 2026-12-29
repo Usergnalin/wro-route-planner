@@ -466,16 +466,33 @@ RP.wallConstraintFor = function(sk, pointId) {
   return null;
 };
 
-// Which wall a wall align squares against — read, never written. An
-// explicit constraint names one; otherwise it is the nearest wall to where
-// the move ends. Used by the simulator to work out which axis the align
-// actually corrects.
+// Which wall a wall align squares against — read, never written to the
+// sketch. The one picked for the move (el.wallId, Pick in the move panel)
+// if it is still there; else one a constraint names; else the nearest wall
+// to where the move ends. The robot ends square to it (resolver.js), and
+// the simulator works out which axis the align corrects from it.
 RP.wallAlignTarget = function(sk, el) {
+  if (el.wallId != null) {
+    var w = sk.entities[el.wallId];
+    if (w && w.type === 'line') return el.wallId;
+  }
   var ends = RP.moveEndpoints(sk, el);
   if (!ends) return null;
   var c = RP.wallConstraintFor(sk, ends.exit);
   if (c) return c.refs[1];
   return RP.nearestFieldLine ? RP.nearestFieldLine(ends.exit) : null;
+};
+
+// Square to a wall: of the two directions normal to it, the one nearer the
+// heading the robot drove in with (degrees). Null without a wall.
+RP.headingSquareTo = function(sk, wallId, h) {
+  var w = wallId != null ? sk.entities[wallId] : null;
+  var a = w && sk.entities[w.p1], b = w && sk.entities[w.p2];
+  if (!a || !b || (a.x === b.x && a.y === b.y)) return null;
+  var n = RP.toDeg(RP.angleRad(a.x, a.y, b.x, b.y)) + 90;
+  var d = ((h - n) % 360 + 540) % 360 - 180;        // -180..180
+  if (Math.abs(d) > 90) n += 180;
+  return (n % 360 + 360) % 360;
 };
 
 // ---- serialization ---------------------------------------------------

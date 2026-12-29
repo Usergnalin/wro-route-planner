@@ -88,6 +88,9 @@ RP.initEvents = function() {
     if (RP.editMode === 'route') {
       if (!RP.img) return;
       var pRM = RP.screenToImage(e.clientX, e.clientY);
+      // Picking a wall align's wall: a click on a line picks it, anywhere
+      // else ends the pick
+      if (RP.wallPick != null) { RP.finishWallPick(RP.wallPickAt(pRM.x, pRM.y)); return; }
       var hitRM = RP.routeHitTest(pRM.x, pRM.y);
       if (hitRM) {
         if (hitRM.kind === 'action' || hitRM.kind === 'move') {
@@ -230,6 +233,11 @@ RP.initEvents = function() {
   window.addEventListener('mousemove', function(e) {
     RP.lastMouseImg = RP.screenToImage(e.clientX, e.clientY);
 
+    // Picking a wall: show the line a click would pick
+    if (RP.wallPick != null) {
+      var wh = RP.wallPickAt(RP.lastMouseImg.x, RP.lastMouseImg.y);
+      if (wh !== RP.wallPickHover) { RP.wallPickHover = wh; RP.render(); }
+    }
 
     if (RP.lineDrawing && RP.lineDrawStart) {
       RP.mouseMovedSinceDown = true;
@@ -1018,6 +1026,7 @@ RP.initEvents = function() {
 
     if (e.key === 'Escape') {
       var didCancel = false;
+      if (RP.wallPick != null) { RP.finishWallPick(null); didCancel = true; }
       if (RP.lineDrawing) { RP.lineDrawing = false; RP.lineDrawStart = null; didCancel = true; }
       if (RP.sketchSelection && RP.sketchSelection.length) {
         RP.clearSketchSelection();
