@@ -441,9 +441,7 @@ RP.emittedStepsByAction = function(route) {
 RP.turnAngleFor = function(emitted, turnAction) {
   var list = emitted[turnAction.id] || [];
   for (var i = 0; i < list.length; i++) {
-    // The start-leg turn shares the leading turn's action; the junction
-    // turn is the one that describes the corner.
-    if (list[i].kind === 'turn' && !list[i].startLeg) return list[i].deg;
+    if (list[i].kind === 'turn') return list[i].deg;
   }
   return null;
 };

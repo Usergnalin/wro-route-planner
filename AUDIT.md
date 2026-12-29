@@ -343,10 +343,9 @@ Found in a review when `main` was at `4f496e3` (moved here from the line
 detection handoff note). Check whether they are still there; fix each in
 its own commit.
 
-- **No drive to the route before a line trace / wall align first move.**
-  With the start marker away from the route and a line trace or wall align
-  as the first move, the generated code has no move from the start to the
-  route.
+- ~~**No drive to the route before a line trace / wall align first move.**~~
+  Gone with the start marker (2026-12-29): the robot always starts at the
+  first move's start, facing along it, so there is no leg to the route.
 - **Wall align exit heading rounded to 90 degrees** (js/model/resolver.js:
   `Math.round(h / 90) * 90`) instead of the wall's real angle - wrong on a
   wall that isn't axis-aligned in the photo.

@@ -43,8 +43,6 @@ function drawRobot(RP) {
 function straightRoute(RP) {
   const l = RP.addConstructionLine(200, 500, 1200, 500);
   const route = RP.routes[0];
-  RP.robotConfig.startPos = { x: 200, y: 500 };
-  RP.robotConfig.startHeading = 0;      // +x
   const m = RP.addMove(route.id, l.line.id, { move: 'forward' });
   return { route, line: l, move: m };
 }
@@ -103,8 +101,6 @@ check('a turn in place is sampled, not skipped', () => {
   const b = RP.addConstructionLine(900, 500, 900, 900);      // then south
   RP.Sketch.addConstraint(RP.sketch, 'coincident', [a.line.p2, b.line.p1]);
   const route = RP.routes[0];
-  RP.robotConfig.startPos = { x: 500, y: 500 };
-  RP.robotConfig.startHeading = 0;
   RP.addMove(route.id, a.line.id, { move: 'forward' });
   RP.addMove(route.id, b.line.id, { move: 'forward' });
 
@@ -125,8 +121,6 @@ check('a reversing move faces opposite its direction of travel', () => {
   drawRobot(RP);
   const l = RP.addConstructionLine(200, 500, 1200, 500);
   const route = RP.routes[0];
-  RP.robotConfig.startPos = { x: 200, y: 500 };
-  RP.robotConfig.startHeading = 180;
   RP.addMove(route.id, l.line.id, { move: 'forward', reverse: true });
   const track = RP.simPoseTrack(route);
   assert(track.ok, 'track failed: ' + track.reason);
@@ -224,8 +218,6 @@ check('the body sweeping through a turn can collide even though the path does no
   const b = RP.addConstructionLine(900, 500, 900, 900);
   RP.Sketch.addConstraint(RP.sketch, 'coincident', [a.line.p2, b.line.p1]);
   const route = RP.routes[0];
-  RP.robotConfig.startPos = { x: 500, y: 500 };
-  RP.robotConfig.startHeading = 0;
   RP.addMove(route.id, a.line.id, { move: 'forward' });
   RP.addMove(route.id, b.line.id, { move: 'forward' });
 
@@ -318,8 +310,6 @@ check('a wall align clears the axis normal to the wall and keeps the other', () 
   RP.setGeometryRole(wall.line.id, RP.FIELD_ROLE);
   const l = RP.addConstructionLine(200, 500, 1200, 500);
   const route = RP.routes[0];
-  RP.robotConfig.startPos = { x: 200, y: 500 };
-  RP.robotConfig.startHeading = 0;
   const m = RP.addMove(route.id, l.line.id, { move: 'wall_align' });
   RP.Sketch.addConstraint(RP.sketch, 'point_line_distance',
     [l.line.p2, wall.line.id], 100);
@@ -336,8 +326,6 @@ check('a line trace clears lateral uncertainty and keeps along-track', () => {
   RP.robotConfig.driftPerMm = 0.01;
   const l = RP.addConstructionLine(200, 500, 1200, 500);   // runs along x
   const route = RP.routes[0];
-  RP.robotConfig.startPos = { x: 200, y: 500 };
-  RP.robotConfig.startHeading = 0;
   RP.addMove(route.id, l.line.id, { move: 'linetrace_dist' });
   const track = RP.simPoseTrack(route);
   const last = track.poses[track.poses.length - 1];
@@ -351,8 +339,6 @@ check('a junction line trace clears both axes', () => {
   RP.robotConfig.driftPerMm = 0.01;
   const l = RP.addConstructionLine(200, 500, 1200, 500);
   const route = RP.routes[0];
-  RP.robotConfig.startPos = { x: 200, y: 500 };
-  RP.robotConfig.startHeading = 0;
   RP.addMove(route.id, l.line.id, { move: 'linetrace_junct' });
   const track = RP.simPoseTrack(route);
   const last = track.poses[track.poses.length - 1];
@@ -368,8 +354,6 @@ check('uncertainty resumes growing after a correction', () => {
   const b = RP.addConstructionLine(1200, 500, 1200, 900);
   RP.Sketch.addConstraint(RP.sketch, 'coincident', [a.line.p2, b.line.p1]);
   const route = RP.routes[0];
-  RP.robotConfig.startPos = { x: 200, y: 500 };
-  RP.robotConfig.startHeading = 0;
   RP.addMove(route.id, a.line.id, { move: 'linetrace_junct' });   // zeroes both
   RP.addMove(route.id, b.line.id, { move: 'forward' });           // 400mm more
   const track = RP.simPoseTrack(route);
@@ -454,8 +438,6 @@ check('a correction shrinks the swept body again', () => {
   const b = RP.addConstructionLine(700, 500, 1200, 500);
   RP.Sketch.addConstraint(RP.sketch, 'coincident', [a.line.p2, b.line.p1]);
   const route = RP.routes[0];
-  RP.robotConfig.startPos = { x: 200, y: 500 };
-  RP.robotConfig.startHeading = 0;
   RP.addMove(route.id, a.line.id, { move: 'linetrace_junct' });
   RP.addMove(route.id, b.line.id, { move: 'forward' });
   // Placed far enough past the reset that the PRE-reset body cannot reach
@@ -477,8 +459,6 @@ check('a correction shrinks the swept body again', () => {
   const a3 = RP3.addConstructionLine(200, 500, 700, 500);
   const b3 = RP3.addConstructionLine(700, 500, 1200, 500);
   RP3.Sketch.addConstraint(RP3.sketch, 'coincident', [a3.line.p2, b3.line.p1]);
-  RP3.robotConfig.startPos = { x: 200, y: 500 };
-  RP3.robotConfig.startHeading = 0;
   RP3.addMove(RP3.routes[0].id, a3.line.id, { move: 'forward' });   // no reset
   RP3.addMove(RP3.routes[0].id, b3.line.id, { move: 'forward' });
   obstacle(RP3, 900, 545, 920, 545);

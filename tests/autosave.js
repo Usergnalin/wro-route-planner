@@ -242,11 +242,21 @@ test('a file without imageSize (older saves) uses the photo\'s own size', async 
   assert(t.RP.imgNaturalW === 2000 && t.RP.imgNaturalH === 1000, 'size');
 });
 
+test('an older save\'s start marker is dropped: the route\'s first move is the start', async () => {
+  const { ctx } = await savedProject();
+  const d = JSON.parse(ctx.disk.text);
+  d.robotConfig = { driftPerMm: 0.01, startPos: { x: 5, y: 5 }, startHeading: 90 };
+  const t = fresh();
+  await t.RP.openProject({ text: JSON.stringify(d) });
+  assert(!('startPos' in t.RP.robotConfig) && !('startHeading' in t.RP.robotConfig), 'marker gone');
+  assert(t.RP.robotConfig.driftPerMm === 0.01, 'the rest kept');
+});
+
 test('browsers without file access still download, and know it', async () => {
   const { ctx, RP } = fresh(false);
   RP.addConstructionLine(0, 0, 100, 0);
   assert(RP.saveStatus().text === 'Unsaved changes', RP.saveStatus().text);
-  ctx.prompt = () => 'My mat';
+  RP.askText = async () => 'My mat';   // the name, asked in an app dialog
   assert(await RP.saveProject() && !RP.isDirty(), 'downloaded');
   assert(RP.saveStatus().text === 'Saved', RP.saveStatus().text);
 });

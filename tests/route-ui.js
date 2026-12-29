@@ -837,8 +837,6 @@ check('excluding a segment drops exactly its moves from the code', () => {
 check('excluded code says it is partial and where it assumes the robot is', () => {
   const RP = fresh();
   const { route, moves } = fourLegs(RP);
-  RP.robotConfig.startPos = { x: 0, y: 0 };
-  RP.robotConfig.startHeading = 0;
   RP.selectedActionId = moves[2].id;
   const m = RP.splitSegmentHere();
   RP.setSegmentProps(route.id, null, { included: false });   // drop the LEAD
@@ -848,10 +846,9 @@ check('excluded code says it is partial and where it assumes the robot is', () =
     'running a middle section needs its start pose stated, got:\n' + code);
 
   // ...but saying it is pointless when the kept part starts where the
-  // route does, since the Start line already says so.
+  // route does: that is where the robot always starts.
   const RP2 = fresh();
   const two = fourLegs(RP2);
-  RP2.robotConfig.startPos = { x: 0, y: 0 };
   RP2.selectedActionId = two.moves[2].id;
   const m2 = RP2.splitSegmentHere();
   RP2.setSegmentProps(two.route.id, m2.id, { included: false });   // drop the TAIL

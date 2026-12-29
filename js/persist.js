@@ -59,7 +59,6 @@ RP.projectText = function(name) {
 RP.projectHasContent = function() {
   function drawn(id) { return Object.keys(RP.getDoc(id).sketch.entities).length > 0; }
   if (drawn(RP.DOC_MAT) || drawn(RP.DOC_ROBOT)) return true;
-  if (RP.robotConfig && RP.robotConfig.startPos) return true;
   return (RP.routes || []).some(function(r) { return (r.actions || []).length > 0; });
 };
 
@@ -140,6 +139,9 @@ RP.openProject = function(file, handle) {
 
         RP.activeRouteId = data.activeRouteId || (RP.routes.length > 0 ? RP.routes[0].id : null);
         RP.robotConfig = data.robotConfig ? JSON.parse(JSON.stringify(data.robotConfig)) : RP.freshRobotConfig();
+        // Older projects had a start marker; the route's first move is the start now
+        delete RP.robotConfig.startPos;
+        delete RP.robotConfig.startHeading;
         RP.codeConfig = data.codeConfig ? JSON.parse(JSON.stringify(data.codeConfig)) : RP.freshCodeConfig();
         if (data.display) {
           RP.display = { badges: 'hover', values: 'hover', tabs: 'on' };
@@ -285,8 +287,6 @@ RP.loadImageFromDataUrl = function(dataUrl) {
     RP.nextRouteId = 1;
     RP.selectedActionId = null;
     RP.ensureSingleRoute();
-    RP.robotConfig.startPos = null;
-    RP.robotConfig.startHeading = 0;
     RP.undoStack = [];
     RP.redoStack = [];
     RP.updateRobotUI();

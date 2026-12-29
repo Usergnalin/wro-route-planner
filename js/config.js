@@ -37,10 +37,6 @@ RP.updateRobotUI = function() {
         ' mm</b> behind. Body ' + ext.length.toFixed(1) + ' × ' + ext.width.toFixed(1) + ' mm.';
     }
   }
-  document.getElementById('robot-start-label').textContent = RP.robotConfig.startPos
-    ? '(' + RP.robotConfig.startPos.x.toFixed(1) + ', ' + RP.robotConfig.startPos.y.toFixed(1) + ')'
-    : 'not set';
-  document.getElementById('robot-heading-label').textContent = Math.round(RP.robotConfig.startHeading) + '°';
 };
 
 // ======================================================================

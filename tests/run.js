@@ -19,6 +19,9 @@ for (const suite of SUITES) {
       stdio: ['ignore', 'pipe', 'pipe']
     });
     process.stdout.write(out);
+    // A suite that exits without its PASS line never got to the end (an
+    // await that never settled, say): that is a failure, not a pass
+    if (!/^PASS\b/m.test(out)) { failed++; console.log('FAIL  ' + suite + ': exited without reporting'); }
   } catch (e) {
     failed++;
     if (e.stdout) process.stdout.write(e.stdout);

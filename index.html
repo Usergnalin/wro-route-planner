@@ -238,17 +238,6 @@
 
   <!-- The robot, and saving -->
   <div data-tab-pane="general">
-    <h4 class="modal-section">Robot start pose</h4>
-    <div class="kv-grid">
-      <span class="kv-k">Position</span><span id="robot-start-label" class="kv-v">not set</span>
-      <span class="kv-k">Heading</span><span id="robot-heading-label" class="kv-v">0°</span>
-    </div>
-    <div class="btn-row">
-      <button id="btn-set-start" class="pill-btn primary"><i data-icon="map-marker"></i><span>Click on map to set</span></button>
-      <button id="btn-clear-start" class="pill-btn"><i data-icon="map-marker-off"></i><span>Clear start</span></button>
-    </div>
-    <div class="hint">Click on the canvas to place the start marker, then drag to set the heading.</div>
-
     <h4 class="modal-section">Body &amp; drift</h4>
     <div id="robot-derived" class="hint" style="display:none"></div>
     <label class="field-row">Drift (mm per mm driven) <input type="number" id="robot-drift" value="0" min="0" max="1" step="0.005"></label>
