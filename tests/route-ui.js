@@ -968,4 +968,12 @@ check('a drop snaps to the nearest junction, and inserts in front of that move',
   assert(RP.routeActions(route).slice(-1)[0] === t, 'before null: the end');
 });
 
+check('a split dropped on the list needs a move on both sides of it', () => {
+  const RP = fresh();
+  const { route, moves } = fourLegs(RP);
+  assert(!RP.splitAllowedBefore(route, moves[0].id), 'not in front of the first move');
+  assert(RP.splitAllowedBefore(route, moves[2].id), 'between moves');
+  assert(!RP.splitAllowedBefore(route, null), 'not after the last');
+});
+
 if (!report()) process.exitCode = 1;

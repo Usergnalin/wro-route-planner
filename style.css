@@ -669,3 +669,5 @@ body.geo-dragging,body.geo-dragging *{cursor:grabbing !important;user-select:non
 /* Turn / Trigger / Split dragged onto the route (route-insert.js) */
 #btn-add-turn,#btn-add-checkpoint,#btn-add-segment{touch-action:none}
 body.insert-dragging,body.insert-dragging *{cursor:copy!important;user-select:none}
+#action-list{position:relative}
+#action-list .insert-line{position:absolute;left:4px;right:4px;height:2px;border-radius:1px;background:var(--primary);pointer-events:none}

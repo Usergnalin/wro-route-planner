@@ -7,11 +7,14 @@ of what a click would add, where it would add it - in front of the selected
 action, or at the end of the route. Dragging one of them onto the mat places
 it instead: the ghost snaps to the nearest junction (a move's start, or the
 route's end; a split only between moves), and letting go inserts it in front
-of that move. Letting go away from the route, or Esc, adds nothing.
+of that move. Or drag it into the action list: a line shows the gap
+between rows it would go in (and the ghost on the mat shows where that
+is), and letting go inserts it there. Letting go anywhere else, or Esc,
+adds nothing.
 js/ui/route-insert.js; `RP.addTurnHere` / `addCheckpointHere` /
 `splitSegmentHere` take an optional `before` action id.
 
-**Tests:** tests/route-ui.js (insert slots, preview, drop).
+**Tests:** tests/route-ui.js (insert slots, preview, drop, split rule).
 
 ## Deleting a group asks about its geometry
 

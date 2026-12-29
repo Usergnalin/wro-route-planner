@@ -6,10 +6,13 @@
    where it would add it: in front of the selected action, or at the end
    when nothing is selected (RP.addTurnHere and friends).
 
-   Dragging from a button onto the mat places it instead: the ghost snaps
-   to the nearest junction of the route - the start of a move, or the end
-   of the route - and letting go there inserts it in front of that move.
-   Letting go away from the route, or Esc, adds nothing.
+   Dragging from a button places it instead, onto either:
+   - the mat: the ghost snaps to the nearest junction of the route - the
+     start of a move, or the end of the route - and letting go there
+     inserts it in front of that move;
+   - the action list: a line shows the gap between rows it would go in,
+     and the ghost on the mat shows where that is.
+   Letting go anywhere else, or Esc, adds nothing.
    ======================================================================== */
 var RP = window.RP || {};
 
@@ -77,6 +80,31 @@ RP.nearestInsertSlot = function(route, kind, ix, iy) {
   return best;
 };
 
+// Can a split go in front of `before`? Only with a move on both sides of it
+RP.splitAllowedBefore = function(route, before) {
+  var acts = RP.routeActions(route);
+  var at = before != null ? RP.actionIndex(route, before) : acts.length;
+  if (at < 0) return false;
+  var movesBefore = acts.slice(0, at).some(RP.isMoveAction), movesAfter = acts.slice(at).some(RP.isMoveAction);
+  return movesBefore && movesAfter;
+};
+
+// The gap in the action list nearest clientY: in front of the first row
+// whose middle is below it, or after the last row. -> { before, y } (y in
+// client coordinates, where the gap's line goes)
+RP.listInsertTarget = function(list, route, clientY) {
+  var rows = list ? list.querySelectorAll('[data-aid]') : [];
+  if (!route || !rows.length) return null;
+  var byId = {};
+  RP.routeActions(route).forEach(function(a) { byId[String(a.id)] = a; });
+  for (var i = 0; i < rows.length; i++) {
+    var rc = rows[i].getBoundingClientRect();
+    var a = byId[rows[i].dataset.aid];
+    if (a && clientY < rc.top + rc.height / 2) return { before: a.id, y: rc.top };
+  }
+  return { before: null, y: rows[rows.length - 1].getBoundingClientRect().bottom };
+};
+
 function setPreview(p) {
   var was = RP.insertPreview;
   RP.insertPreview = p;
@@ -124,11 +152,18 @@ RP.drawInsertPreview = function(ctx) {
   ctx.restore();
 };
 
-function overCanvas(e) {
-  var wrap = RP.dom && RP.dom.wrap;
-  if (!wrap) return false;
-  var rc = wrap.getBoundingClientRect();
+function over(node, e) {
+  if (!node) return false;
+  var rc = node.getBoundingClientRect();
   return e.clientX >= rc.left && e.clientX <= rc.right && e.clientY >= rc.top && e.clientY <= rc.bottom;
+}
+
+// The line between list rows a drop would go in; null hides it
+function showListLine(list, y) {
+  var line = list && list.querySelector('.insert-line');
+  if (y == null) { if (line) line.remove(); return; }
+  if (!line) { line = document.createElement('div'); line.className = 'insert-line'; list.appendChild(line); }
+  line.style.top = (y - list.getBoundingClientRect().top + list.scrollTop - 1) + 'px';
 }
 
 // Hover previews and drag-to-place for one button
@@ -150,10 +185,10 @@ RP.wireInsertButton = function(btn, kind) {
     if (!was.dragging) return;
     suppressClick = true;
     setTimeout(function() { suppressClick = false; }, 0);
-    var p = RP.insertPreview;
+    showListLine(document.getElementById('action-list'), null);
     setPreview(null);
-    if (drop && p && overCanvas(e)) {
-      RP.INSERT_KINDS[kind].add(p.before);
+    if (drop && was.target) {
+      RP.INSERT_KINDS[kind].add(was.target.before);
       if (RP.updateRouteModePanel) RP.updateRouteModePanel();
     }
   }
@@ -165,7 +200,7 @@ RP.wireInsertButton = function(btn, kind) {
   btn.addEventListener('pointerleave', function() { if (!press) setPreview(null); });
   btn.addEventListener('pointerdown', function(e) {
     if (e.button !== 0 || btn.disabled) return;
-    press = { x: e.clientX, y: e.clientY, dragging: false };
+    press = { x: e.clientX, y: e.clientY, dragging: false, target: null };
     try { btn.setPointerCapture(e.pointerId); } catch (err) { /* old browsers */ }
     document.addEventListener('keydown', onKey, true);
   });
@@ -176,12 +211,26 @@ RP.wireInsertButton = function(btn, kind) {
       press.dragging = true;
       document.body.classList.add('insert-dragging');
     }
-    var slot = null;
-    if (overCanvas(e)) {
+    var route = RP.getActiveRoute(), list = document.getElementById('action-list');
+    var slot = null, lineY = null;
+    if (over(list, e)) {
+      // near the top or bottom edge, scroll the list
+      var lr = list.getBoundingClientRect();
+      if (e.clientY < lr.top + 24) list.scrollTop -= 8;
+      else if (e.clientY > lr.bottom - 24) list.scrollTop += 8;
+      var t = RP.listInsertTarget(list, route, e.clientY);
+      if (t && (kind !== 'split' || RP.splitAllowedBefore(route, t.before))) {
+        lineY = t.y;
+        slot = RP.insertSlotFor(route, t.before) || { before: t.before };
+        slot.before = t.before;
+      }
+    } else if (over(RP.dom && RP.dom.wrap, e)) {
       var ip = RP.screenToImage(e.clientX, e.clientY);
-      slot = RP.nearestInsertSlot(RP.getActiveRoute(), kind, ip.x, ip.y);
+      slot = RP.nearestInsertSlot(route, kind, ip.x, ip.y);
     }
-    setPreview(slot ? Object.assign({ kind: kind }, slot) : null);
+    showListLine(list, lineY);
+    press.target = slot;
+    setPreview(slot && slot.x != null ? Object.assign({ kind: kind }, slot) : null);
   });
   btn.addEventListener('pointerup', function(e) { end(e, true); });
   btn.addEventListener('pointercancel', function(e) { end(e, false); });

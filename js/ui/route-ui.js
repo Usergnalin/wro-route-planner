@@ -544,6 +544,7 @@ function renderSegmentRow(list, route, marker) {
 
   var row = document.createElement('div');
   row.className = 'layer-group-title seg-row';
+  if (marker) row.dataset.aid = marker.id;   // a drop target (route-insert.js)
 
   var eye = document.createElement('button');
   eye.className = 'layer-vis-btn';
@@ -682,6 +683,7 @@ RP.updateActionList = function() {
       row.className = (isMove ? 'layer-item' : 'action-sub') +
                       (RP.selectedActionId === act.id ? ' active' : '') +
                       (brk || breaks.before[act.id] ? ' at-break' : '');
+      row.dataset.aid = act.id;   // a drop target (route-insert.js)
 
       var glyph = document.createElement('span');
       glyph.className = 'constraint-glyph';
