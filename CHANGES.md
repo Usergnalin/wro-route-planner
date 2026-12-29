@@ -1,5 +1,23 @@
 # Changes — 2026-12-28
 
+## No more start marker
+
+**Removed:** the robot start marker (Config > General > Robot start pose).
+The robot now always starts where the route's first move starts, facing
+the way that move goes - no hidden turn and drive onto the route that
+only showed up in the code. To drive out of the start area first, draw
+that as a line and make it the first move. Older projects open with their
+marker dropped. This also ends the open bug where a line trace or wall
+align first move got no drive from the marker to the route.
+
+**Fixed (tests):** the autosave suite had stopped half-way without
+reporting (a test still answered a browser prompt the app no longer
+uses), and the runner counted that as a pass. It runs fully again, and
+the runner now fails any suite that exits without reporting.
+
+**Tests:** tests/autosave.js (an older save's marker is dropped);
+tests/expected/l_shape_with_start.txt re-captured (no start leg).
+
 ## Route list like the geometry list; resizable side bars
 
 **Changed:** the route's action list reads like the geometry list: each move

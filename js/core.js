@@ -50,8 +50,6 @@ RP.dom.btnClearAll = document.getElementById('btn-clear-all');
 RP.dom.btnRecalibrate = document.getElementById('btn-recalibrate');
 RP.dom.btnCopyInstr = document.getElementById('btn-copy-instr');
 RP.dom.btnCopyCode = document.getElementById('btn-copy-code');
-RP.dom.btnSetStart = document.getElementById('btn-set-start');
-RP.dom.btnClearStart = document.getElementById('btn-clear-start');
 // Tool buttons are not cached: they are bound and highlighted through
 // their data-tool attribute, so nothing needs a handle on them by id.
 
@@ -112,9 +110,6 @@ RP.lineDrawing = false;
 RP.lineDrawStart = null;
 RP.elementDrag = null;
 RP.sketchDrag = null;   // { pointId, moved } while dragging in constrain mode
-RP.startMarkerPlacing = false;
-RP.startMarkerPlacingHeading = false;
-RP.startMarkerPlacedPoint = null;
 RP.hoverSnapPoint = null;
 RP.snapEnabled = true;
 RP.ctrlHeld = false;     // Track Ctrl key state
@@ -131,9 +126,7 @@ RP.DEFAULT_ROBOT_CONFIG = {
   // which is the default on purpose: this number is a property of one
   // robot on one surface, and only its driver can measure it. Inventing a
   // plausible default would silently inflate every collision warning.
-  driftPerMm: 0,
-  startPos: null,
-  startHeading: 0
+  driftPerMm: 0
 };
 // ----------------------------------------------------------------------
 // Code config — what generated code looks like. Saved in each project.
@@ -242,9 +235,7 @@ RP.freshRobotConfig = function() { return JSON.parse(JSON.stringify(RP.DEFAULT_R
 RP.freshCodeConfig = function() { return JSON.parse(JSON.stringify(RP.DEFAULT_CODE_CONFIG_VALUES)); };
 RP.codeConfig = RP.freshCodeConfig();
 RP.robotConfig = {
-  driftPerMm: 0,
-  startPos: null,
-  startHeading: 0
+  driftPerMm: 0
 };
 RP.robotOverlayVisible = false;
 

@@ -58,12 +58,11 @@ function seg(RP, r, a, b, props) {
 
 const FIXTURES = [
   {
-    // Virtual start leg + geometric turn + forward.
+    // Geometric turn + forward. (It had a start marker once - hence the
+    // name, kept so its baseline stays the same file.)
     name: 'l_shape_with_start',
     build(ctx) {
       const RP = reset(ctx);
-      RP.robotConfig.startPos = { x: 100, y: 300 };
-      RP.robotConfig.startHeading = 0;
       const r = mkRoute(RP, 'L shape');
       const a = node(RP, r, 100, 100);
       const b = node(RP, r, 500, 100);

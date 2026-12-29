@@ -645,45 +645,6 @@ RP.render = function() {
     }
   }
 
-  // --- Robot start marker ---
-  if (RP.robotConfig.startPos) {
-    var sx = RP.robotConfig.startPos.x, sy = RP.robotConfig.startPos.y;
-    var heading = RP.robotConfig.startHeading;
-    var rad = heading * Math.PI / 180;
-    var iconR = 12 / RP.scale;
-
-    ctx.save();
-    ctx.translate(sx, sy);
-    ctx.rotate(rad);
-    ctx.fillStyle = 'rgba(0,200,255,0.3)';
-    ctx.strokeStyle = '#00ccff';
-    ctx.lineWidth = 2 / RP.scale;
-    ctx.beginPath();
-    ctx.moveTo(iconR * 1.5, 0);
-    ctx.lineTo(-iconR * 0.8, -iconR);
-    ctx.lineTo(-iconR * 0.8, iconR);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = '#00ccff';
-    ctx.lineWidth = 1.5 / RP.scale;
-    ctx.setLineDash([3 / RP.scale, 3 / RP.scale]);
-    ctx.beginPath();
-    ctx.moveTo(iconR * 1.5, 0);
-    ctx.lineTo(iconR * 4, 0);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-
-    ctx.font = 'bold ' + fs + 'px -apple-system, sans-serif';
-    ctx.fillStyle = '#00ccff';
-    ctx.strokeStyle = 'rgba(0,0,0,0.7)';
-    ctx.lineWidth = 3 / RP.scale;
-    var label = 'Start ' + Math.round(RP.robotConfig.startHeading) + '°';
-    ctx.strokeText(label, sx - 5 / RP.scale, sy - iconR * 1.5 - 2 / RP.scale);
-    ctx.fillText(label, sx - 5 / RP.scale, sy - iconR * 1.5 - 2 / RP.scale);
-  }
-
   // --- Snap indicator ---
   if (RP.hoverSnapPoint) {
     var hs = RP.hoverSnapPoint;
@@ -913,7 +874,7 @@ RP.drawActionMarkers = function(ctx, route, fs) {
     var steps = emitted[act.id] || [];
     var deg = null;
     for (var s = 0; s < steps.length; s++) {
-      if (steps[s].kind === 'turn' && !steps[s].startLeg) { deg = steps[s].deg; break; }
+      if (steps[s].kind === 'turn') { deg = steps[s].deg; break; }
     }
     var typed = act.angle != null;
     var colour = deg === null ? '#667' : (typed ? '#ff9944' : (deg >= 0 ? '#ffcc44' : '#66ccff'));

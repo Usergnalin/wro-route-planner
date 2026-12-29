@@ -71,41 +71,16 @@ RP.computeSteps = function(route) {
   var steps = [];
   var items = tl.items;
 
-  var firstMove = null, firstTurn = null;
+  var firstMove = null;
   for (var f = 0; f < items.length; f++) {
-    if (!firstTurn && items[f].kind === 'turn') firstTurn = items[f].action;
     if (items[f].kind === 'move') { firstMove = items[f]; break; }
   }
   if (!firstMove) return [];
 
   var prevHeading = null;
 
-  // Virtual leg from startPos. Its turn belongs to the leading auto turn —
-  // the same action that then swings the robot onto the first leg.
-  if (RP.robotConfig.startPos) {
-    var sp = RP.robotConfig.startPos;
-    var el0 = firstMove.action;
-    var backward0 = !!el0.reverse;
-    var mmFromStart = RP.dist(sp.x, sp.y, firstMove.a.x, firstMove.a.y) / ppm;
-    if (mmFromStart > 0.5 && (el0.move || RP.MOVE_FORWARD) === RP.MOVE_FORWARD) {
-      var legHeading = backward0
-        ? RP.toDeg(RP.angleRad(firstMove.a.x, firstMove.a.y, sp.x, sp.y))
-        : RP.toDeg(RP.angleRad(sp.x, sp.y, firstMove.a.x, firstMove.a.y));
-      var turnInit = RP.turnAngle(RP.robotConfig.startHeading, legHeading);
-      if (Math.abs(turnInit) > RP.turnEpsilonDeg()) {
-        steps.push({ kind: 'turn', deg: turnInit, startLeg: true,
-                     actionId: firstTurn ? firstTurn.id : null,
-                     params: firstTurn ? firstTurn.params : {},
-                     style: firstTurn ? firstTurn.style : RP.DEFAULT_TURN_STYLE });
-      }
-      steps.push({ kind: 'forward', mm: mmFromStart, startLeg: true,
-                   actionId: el0.id, reverse: backward0, params: el0.params });
-      prevHeading = legHeading;
-    } else {
-      prevHeading = RP.robotConfig.startHeading;
-    }
-  }
-
+  // The robot starts where the first move does, facing along it: there is
+  // nothing to turn or drive before it.
   for (var i = 0; i < items.length; i++) {
     var it = items[i];
 
@@ -320,11 +295,6 @@ RP.generateCode = function(route) {
                        startAt.y.toFixed(1) + ') heading ' + RP.formatDeg(startAt.deg) + '°');
       }
     }
-  }
-
-  if (RP.robotConfig.startPos) {
-    lines_out.push(cp + ' Start at (' + RP.robotConfig.startPos.x.toFixed(1) + ', ' +
-      RP.robotConfig.startPos.y.toFixed(1) + ') heading ' + Math.round(RP.robotConfig.startHeading) + '°');
   }
 
   lines_out.push(cp + ' ' + '─'.repeat(37));

@@ -82,22 +82,6 @@ RP.initEvents = function() {
       RP.dom.infoClick.textContent = '(' + cip.x.toFixed(1) + ', ' + cip.y.toFixed(1) + ')';
     }
 
-    // Robot start marker placement
-    if (RP.startMarkerPlacing) {
-      var sp = RP.screenToImage(e.clientX, e.clientY);
-      var sStart = RP.computeSnap(sp.x, sp.y, { kind: 'point' });
-      var fin = sStart || sp;
-      RP.robotConfig.startPos = { x: fin.x, y: fin.y };
-      RP.robotConfig.startHeading = 0;
-      RP.startMarkerPlacing = false;
-      RP.startMarkerPlacingHeading = true;
-      RP.startMarkerPlacedPoint = { x: fin.x, y: fin.y };
-      RP.setLabel(RP.dom.btnSetStart, 'map-marker', 'Click on map to set');
-      RP.updateRobotUI();
-      RP.render();
-      return;
-    }
-
     // ---- ROUTE MODE ----
     // Reference-only: pick geometry to add it to the route, or pick an
     // action to edit it. Nothing here creates or moves geometry.
@@ -330,17 +314,6 @@ RP.initEvents = function() {
       return;
     }
 
-    if (RP.startMarkerPlacingHeading && RP.robotConfig.startPos) {
-      var p3 = RP.screenToImage(e.clientX, e.clientY);
-      var dx = p3.x - RP.robotConfig.startPos.x;
-      var dy = p3.y - RP.robotConfig.startPos.y;
-      if (Math.abs(dx) > 0.5 / RP.scale || Math.abs(dy) > 0.5 / RP.scale) {
-        RP.robotConfig.startHeading = RP.toDeg(Math.atan2(dy, dx));
-        RP.render();
-      }
-      return;
-    }
-
     if (RP.img) {
       var p4 = RP.screenToImage(e.clientX, e.clientY);
       var s4 = RP.computeSnap(p4.x, p4.y, { kind: 'point' });
@@ -402,20 +375,6 @@ RP.initEvents = function() {
     }
     if (e.button !== 0) return;
 
-    if (RP.startMarkerPlacingHeading && RP.robotConfig.startPos) {
-      var p = RP.screenToImage(e.clientX, e.clientY);
-      var dx = p.x - RP.robotConfig.startPos.x;
-      var dy = p.y - RP.robotConfig.startPos.y;
-      if (Math.abs(dx) > 1 / RP.scale || Math.abs(dy) > 1 / RP.scale) {
-        RP.robotConfig.startHeading = RP.toDeg(Math.atan2(dy, dx));
-      }
-      RP.startMarkerPlacingHeading = false;
-      RP.startMarkerPlacedPoint = null;
-      RP.pushHistory('Set robot start & heading');
-      RP.updateRobotUI();
-      RP.render();
-      return;
-    }
 
 
     // Finish line drawing. Click-click mode: a release near the start is
@@ -881,33 +840,6 @@ RP.initEvents = function() {
     RP.dom.robotBackdrop.addEventListener('click', function() { RP.setRobotOverlay(false); });
   }
 
-  if (RP.dom.btnSetStart) {
-    RP.dom.btnSetStart.addEventListener('click', function() {
-      if (RP.startMarkerPlacing || RP.startMarkerPlacingHeading) {
-        RP.startMarkerPlacing = false;
-        RP.startMarkerPlacingHeading = false;
-        RP.startMarkerPlacedPoint = null;
-        RP.setLabel(RP.dom.btnSetStart, 'map-marker', 'Click on map to set');
-        return;
-      }
-      RP.startMarkerPlacing = true;
-      RP.setLabel(RP.dom.btnSetStart, 'close', 'Click the canvas… (click to cancel)');
-      // Placing the marker means clicking the canvas, which the modal
-      // covers — so get out of the way rather than sitting on top of it.
-      RP.setRobotOverlay(false);
-    });
-  }
-
-  if (RP.dom.btnClearStart) {
-    RP.dom.btnClearStart.addEventListener('click', function() {
-      RP.pushHistory('Clear robot start');
-      RP.robotConfig.startPos = null;
-      RP.robotConfig.startHeading = 0;
-      RP.updateRobotUI();
-      RP.render();
-    });
-  }
-
   // (Route create/switch/delete handlers removed — there is one route.)
 
   if (RP.dom.btnSaveProject) RP.dom.btnSaveProject.addEventListener('click', function() { RP.saveProject(); });
@@ -1087,13 +1019,6 @@ RP.initEvents = function() {
     if (e.key === 'Escape') {
       var didCancel = false;
       if (RP.lineDrawing) { RP.lineDrawing = false; RP.lineDrawStart = null; didCancel = true; }
-      if (RP.startMarkerPlacing || RP.startMarkerPlacingHeading) {
-        RP.startMarkerPlacing = false;
-        RP.startMarkerPlacingHeading = false;
-        RP.startMarkerPlacedPoint = null;
-        if (RP.dom.btnSetStart) RP.setLabel(RP.dom.btnSetStart, 'map-marker', 'Click on map to set');
-        didCancel = true;
-      }
       if (RP.sketchSelection && RP.sketchSelection.length) {
         RP.clearSketchSelection();
         RP.refreshSketchUI();

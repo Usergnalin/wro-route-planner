@@ -109,27 +109,20 @@ RP.simPoseTrack = function(route, opts) {
 
   var items = tl.items;
 
-  // Start pose. Without one there is no frame to begin from, so the first
-  // move's own entry defines it instead — the robot is simply assumed to
-  // begin where the route does, facing along it.
+  // The robot starts where the route does, facing along its first move.
   var firstMove = null;
   for (var f = 0; f < items.length; f++) {
     if (items[f].kind === 'move') { firstMove = items[f]; break; }
   }
   if (!firstMove) return { ok: true, poses: [], reason: null };
 
-  if (RP.robotConfig.startPos) {
-    cur = { x: RP.robotConfig.startPos.x, y: RP.robotConfig.startPos.y,
-            deg: RP.robotConfig.startHeading || 0 };
-  } else {
-    cur = { x: firstMove.a.x, y: firstMove.a.y,
-            deg: firstMove.entryHeading === null ? 0 : firstMove.entryHeading };
-  }
+  cur = { x: firstMove.a.x, y: firstMove.a.y,
+          deg: firstMove.entryHeading === null ? 0 : firstMove.entryHeading };
   emit(cur.x, cur.y, cur.deg, firstMove.action.id, 'start');
 
   // Drive a straight from the current pose to (tx,ty) without changing
-  // heading. Used both for the virtual leg off the start marker and for
-  // every straight move.
+  // heading. Used for every straight move, and to close a gap to a leg's
+  // entry.
   function driveTo(tx, ty, actionId, kind) {
     var dx = tx - cur.x, dy = ty - cur.y;
     var px = Math.hypot(dx, dy);
@@ -184,8 +177,8 @@ RP.simPoseTrack = function(route, opts) {
     // junction the walk did not give a turn to.
     if (it.entryHeading !== null) sweepTo(it.entryHeading, el.id, 'turn');
 
-    // The robot may not start exactly at the leg's entry — the virtual
-    // leg from the start marker is the usual case.
+    // The robot may not be exactly at the leg's entry (a break in the
+    // route): close the gap.
     if (Math.hypot(it.a.x - cur.x, it.a.y - cur.y) > 1e-6) {
       driveTo(it.a.x, it.a.y, el.id, 'move');
     }
