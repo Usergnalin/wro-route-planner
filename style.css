@@ -684,3 +684,8 @@ body.geo-dragging,body.geo-dragging *{cursor:grabbing !important;user-select:non
 body.insert-dragging,body.insert-dragging *{cursor:copy!important;user-select:none}
 #action-list .insert-ghost{display:flex;align-items:center;justify-content:center;height:26px;margin:2px 4px;border:1.5px dashed var(--primary-line);border-radius:8px;background:var(--primary-soft);color:var(--primary);pointer-events:none}
 #action-list .insert-ghost .ic{width:16px;height:16px}
+
+/* A wall align's wall in the move panel (route-ui.js) */
+.ap-wall{display:flex;align-items:center;gap:6px;min-width:0}
+.ap-wall small{color:var(--faint)}
+.ap-wall .sidebar-small-btn{width:auto;padding:3px 8px}

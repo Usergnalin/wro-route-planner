@@ -215,8 +215,13 @@ RP.resolveTimeline = function(route) {
 
     var h = backward ? RP.toDeg(RP.angleRad(rel.b.x, rel.b.y, rel.a.x, rel.a.y))
                      : RP.toDeg(RP.angleRad(rel.a.x, rel.a.y, rel.b.x, rel.b.y));
-    // wall_align ends square to the wall it found, whatever it started as.
-    var exit = (move === RP.MOVE_WALL_ALIGN) ? (Math.round(h / 90) * 90 % 360) : h;
+    // wall_align ends square to its wall (RP.wallAlignTarget), whatever it
+    // started as. No wall to square to: it ends as it drove.
+    var exit = h;
+    if (move === RP.MOVE_WALL_ALIGN) {
+      var sq = RP.headingSquareTo(sk, RP.wallAlignTarget(sk, el), h);
+      if (sq !== null) exit = sq;
+    }
     return { entry: h, exit: exit };
   }
 

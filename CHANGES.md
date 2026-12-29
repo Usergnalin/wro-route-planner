@@ -1,5 +1,24 @@
 # Changes — 2026-12-28
 
+## Wall align ends square to its wall - and you can pick the wall
+
+**Fixed:** after a wall align the robot's heading was the drawn heading
+rounded to the nearest 90° of the photo, so on a wall that isn't straight
+in the photo everything after it (the next turn, the simulation) started
+a little off. It now ends square to the wall it aligns against (of the
+wall's two normals, the one nearer the way it drove in - forwards or
+reversing). No wall found: it ends as it drove.
+
+**Added:** the move panel's Wall row for a wall align names its wall
+(highlighted on the mat while the move is selected; "auto" when it was
+found rather than picked). **Pick**, then click any line on the mat, to
+choose a different one; **Auto** goes back to finding it (a constraint
+on the end point, or the nearest wall). A picked wall that is deleted
+falls back to auto. Saved with the move (`wallId`).
+
+**Tests:** tests/field.js (square to a tilted wall, reversing, picked vs.
+auto vs. deleted, the turn after, picking).
+
 ## No more start marker
 
 **Removed:** the robot start marker (Config > General > Robot start pose).

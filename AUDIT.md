@@ -346,7 +346,7 @@ its own commit.
 - ~~**No drive to the route before a line trace / wall align first move.**~~
   Gone with the start marker (2026-12-29): the robot always starts at the
   first move's start, facing along it, so there is no leg to the route.
-- **Wall align exit heading rounded to 90 degrees** (js/model/resolver.js:
-  `Math.round(h / 90) * 90`) instead of the wall's real angle - wrong on a
-  wall that isn't axis-aligned in the photo.
+- ~~**Wall align exit heading rounded to 90 degrees**~~ (js/model/resolver.js:
+  `Math.round(h / 90) * 90`) - fixed 2026-12-29: it ends square to its wall
+  (RP.wallAlignTarget, which the move panel's Pick can now set).
 

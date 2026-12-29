@@ -283,4 +283,79 @@ check('Wall align’s own speed default applies to wall aligns only', () => {
     'wall_align should pick up its own default, got:\n' + code);
 });
 
+// ---- wall align ends square to its wall ---------------------------------
+// A tilted wall, a leg driven into it at an angle, and a leg after it
+function tiltedWall(RP) {
+  const wall = RP.addConstructionLine(1500, 300, 1600, 900);       // ~80.5° in the photo
+  const lead = RP.addConstructionLine(1000, 500, 1540, 560);
+  const next = RP.addConstructionLine(1540, 560, 1540, 900);
+  RP.Sketch.addConstraint(RP.sketch, 'coincident', [lead.line.p2, next.line.p1]);
+  RP.setEditMode('route');
+  const route = RP.routes[0];
+  const el = RP.addMove(route.id, lead.line.id, { move: 'wall_align' });
+  RP.addMove(route.id, next.line.id, { move: 'forward' });
+  return { wall, lead, el, route };
+}
+function exitHeading(RP, route, el) {
+  return RP.resolveTimeline(route).items.find(it => it.action === el).exitHeading;
+}
+
+check('a wall align ends square to its wall, not to the nearest 90°', () => {
+  const RP = fresh();
+  const { wall, el, route } = tiltedWall(RP);
+  el.wallId = wall.line.id;
+  const wallDeg = Math.atan2(600, 100) * 180 / Math.PI;        // 80.54°
+  const want = (wallDeg - 90 + 360) % 360;                      // the normal it drives into
+  assertClose(exitHeading(RP, route, el), want, 1e-6, 'square to the tilted wall');
+});
+
+check('reversing into the wall ends square to it the other way round', () => {
+  const RP = fresh();
+  const { wall, el, route } = tiltedWall(RP);
+  el.wallId = wall.line.id;
+  el.reverse = true;
+  const wallDeg = Math.atan2(600, 100) * 180 / Math.PI;
+  assertClose(exitHeading(RP, route, el), (wallDeg + 90) % 360, 1e-6, 'the normal nearer its (reversed) heading');
+});
+
+check('a picked wall wins over the nearest one, and a deleted one falls back', () => {
+  const RP = fresh();
+  RP.createFieldBoundary();
+  const { wall, el } = tiltedWall(RP);
+  const auto = RP.wallAlignTarget(RP.sketch, el);
+  assert(auto !== wall.line.id, 'the drawn wall is not a field wall, so auto picks a field wall');
+  el.wallId = wall.line.id;
+  assert(RP.wallAlignTarget(RP.sketch, el) === wall.line.id, 'the picked wall');
+  RP.removeConstructionLine(wall.line.id);
+  assert(RP.wallAlignTarget(RP.sketch, el) === auto, 'gone: back to auto');
+});
+
+check('the turn after a wall align starts from the square heading', () => {
+  const RP = fresh();
+  const { wall, el, route } = tiltedWall(RP);
+  el.wallId = wall.line.id;
+  const code = RP.generateCode(route);
+  const turns = (code.match(/turn_in_place\((-?[\d.]+)/g) || []).map(t => parseFloat(t.split('(')[1]));
+  const wallDeg = Math.atan2(600, 100) * 180 / Math.PI;
+  const exit = (wallDeg - 90 + 360) % 360;                      // 350.54°
+  assert(turns.length === 1, 'one turn, got ' + JSON.stringify(turns));
+  assertClose(Math.abs(turns[0]), Math.abs(RP.turnAngle(exit, 90)), 0.01, 'from square-to-wall onto the next leg (90°)');
+});
+
+check('picking a wall on the mat sets it on the move, one undo step', () => {
+  const RP = fresh();
+  const { wall, el, route } = tiltedWall(RP);
+  RP.selectedActionId = el.id;
+  RP.wallPick = el.id;
+  const hit = RP.wallPickAt(1550, 600);
+  assert(hit === wall.line.id, 'the line under the cursor, got ' + hit);
+  const n = RP.undoStack.length;
+  RP.finishWallPick(hit);
+  assert(el.wallId === wall.line.id && RP.wallPick === null, 'set, and the pick is over');
+  assert(RP.undoStack.length === n + 1, 'one undo step');
+  RP.selectedActionId = el.id;
+  RP.updateSelectedMove({ wallId: null });
+  assert(el.wallId == null, 'Auto clears it');
+});
+
 if (!report()) process.exitCode = 1;

@@ -140,6 +140,33 @@ function setPreview(p) {
   if (was || p) RP.render();
 }
 
+// A wall align's wall, while its move is selected, and the line under the
+// cursor while picking one (route-ui.js RP.wallPick)
+RP.drawWallTarget = function(ctx) {
+  if (RP.editMode !== 'route' || !RP.sketch) return;
+  var sk = RP.sketch, s = RP.scale || 1, ids = [];
+  var el = RP.getSelectedMove ? RP.getSelectedMove() : null;
+  if (el && el.move === 'wall_align') {
+    var w = RP.wallAlignTarget(sk, el);
+    if (w != null) ids.push({ id: w, dash: [] });
+  }
+  if (RP.wallPick != null && RP.wallPickHover != null) ids.push({ id: RP.wallPickHover, dash: [6 / s, 4 / s] });
+  ids.forEach(function(it) {
+    var w = sk.entities[it.id], a = w && sk.entities[w.p1], b = w && sk.entities[w.p2];
+    if (!a || !b) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.setLineDash(it.dash);
+    ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+    ctx.lineWidth = 8 / s;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.strokeStyle = '#ff9944';
+    ctx.lineWidth = 4 / s;
+    ctx.stroke();
+    ctx.restore();
+  });
+};
+
 // The ghost: dashed and see-through, so it reads as "would be", not "is"
 RP.drawInsertPreview = function(ctx) {
   var p = RP.insertPreview;
