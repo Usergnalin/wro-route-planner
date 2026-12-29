@@ -246,7 +246,7 @@ test('browsers without file access still download, and know it', async () => {
   const { ctx, RP } = fresh(false);
   RP.addConstructionLine(0, 0, 100, 0);
   assert(RP.saveStatus().text === 'Unsaved changes', RP.saveStatus().text);
-  ctx.prompt = () => 'My mat';
+  RP.askText = async () => 'My mat';   // the name, asked in an app dialog
   assert(await RP.saveProject() && !RP.isDirty(), 'downloaded');
   assert(RP.saveStatus().text === 'Saved', RP.saveStatus().text);
 });
