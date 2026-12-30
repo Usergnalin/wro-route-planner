@@ -725,8 +725,10 @@ body.insert-dragging,body.insert-dragging *{cursor:copy!important;user-select:no
 .cp-fields label{display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px}
 .cp-fields input{width:100%;min-width:0;text-align:center;background:var(--card-2);border:1px solid var(--border);border-radius:6px;color:var(--fg);padding:4px}
 button.color-swatch{cursor:pointer;padding:0}
-.geo-col-color{width:12px;height:12px;flex-shrink:0;margin:0 6px 0 0;padding:0;border-radius:50%;border:1px solid rgba(0,0,0,.5);box-shadow:0 0 0 1px var(--border-strong);cursor:pointer}
-.geo-col-color:hover{box-shadow:0 0 0 2px var(--primary-line)}
+.geo-col-color{width:18px;height:18px;flex-shrink:0;margin:0 4px 0 0;padding:0;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:var(--r-xs);cursor:pointer}
+.geo-col-color .ic{width:15px;height:15px;color:inherit}
+.geo-col-dot{display:block;width:9px;height:9px;border-radius:50%;background:currentColor}
+.geo-col-color:hover{background:var(--card-2)}
 /* Group header: eye and ✕ slide in from the right like the rows' */
 .geo-col-head{position:relative;overflow:hidden}
 .geo-col-head .geo-row-actions{background:linear-gradient(to right,transparent,var(--card) 12px)}

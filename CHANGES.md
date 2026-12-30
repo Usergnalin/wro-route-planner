@@ -9,10 +9,12 @@ choose; the tick or Enter keeps it, the cross, Esc or a click outside puts
 it back. Config > Appearance: click a colour's swatch to pick it (the hex
 field still works).
 
-**Added:** geometry groups can have a colour of their own: the round swatch
-left of a group's name in its column header (without one it shows the
-colour its geometry is drawn in - the solver status colour; for Obstacles
-the configured obstacle colour, which it also edits). Its lines, curves and points are drawn in it
+**Added:** geometry groups can have a colour of their own: click the marker
+left of a group's name in its column header - the pencil of the group new
+geometry goes into, the cone of Obstacles, a dot for the rest. It shows the
+group's colour (without one, the colour its geometry is drawn in - the
+solver status colour; for Obstacles the configured obstacle colour, which
+it also edits). Its lines, curves and points are drawn in it
 (dimmed in Route mode, like all geometry there) instead of the solver's
 status colours; selected and hovered geometry still show as such. "None"
 in the picker takes it off again. One undo step; saved with the project.

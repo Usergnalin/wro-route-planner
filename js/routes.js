@@ -314,8 +314,7 @@ RP.updateLayerList = function() {
     // The marker matters more than it looks: without it the classic
     // mistake is drawing ten lines into the wrong group and only finding
     // out when you hide it.
-    title.innerHTML = (grp.isObstacles ? RP.icon('obstacle') : (isCurrent ? RP.icon('pencil') : '')) +
-                      RP.escapeHtml(grp.name) + '<small>' + members.length + '</small>';
+    title.innerHTML = RP.escapeHtml(grp.name) + '<small>' + members.length + '</small>';
     title.title = (isCurrent ? 'New geometry is drawn into this group' : 'Click to draw into this group') +
                   ' · double-click to rename' +
                   (grp.isObstacles ? ' · everything here is an obstacle for the collision check' : '');
@@ -337,13 +336,16 @@ RP.updateLayerList = function() {
         if (RP.updateDocUI) RP.updateDocUI();
       });
     };
-    // Its colour, left of the name: the group's own, or (dashed) what its
-    // geometry is drawn in without one. Obstacles' is the configured one.
+    // Its colour, left of the name: the group's own, or what its geometry is
+    // drawn in without one. Obstacles' is the configured one.
     var sw = document.createElement('button');
     var own = grp.isObstacles ? null : grp.color || null;
     var shown = grp.isObstacles ? RP.colors.obstacle : own || RP.groupDefaultColor();
+    // The group's marker, in its colour: the cone for Obstacles, the pencil
+    // for the group new geometry goes into, a dot for the rest
     sw.className = 'geo-col-color' + (own || grp.isObstacles ? '' : ' is-auto');
-    sw.style.background = shown;
+    sw.innerHTML = grp.isObstacles ? RP.icon('obstacle') : isCurrent ? RP.icon('pencil') : '<i class="geo-col-dot"></i>';
+    sw.style.color = shown;
     sw.title = grp.isObstacles ? 'Obstacles colour ' + shown + ' - click to change (also in Config > Appearance)'
              : own ? 'Colour ' + own + ' - click to change'
              : 'Drawn in the usual colours - click to give this group its own';
