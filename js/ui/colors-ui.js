@@ -15,7 +15,7 @@ RP.renderColorSettings = function() {
       if (d.group !== group) return;
       html += '<label class="color-row"><span>' + RP.escapeHtml(d.label) + '</span>' +
               '<input type="text" data-color="' + d.key + '" value="' + RP.colors[d.key] + '" spellcheck="false" maxlength="7">' +
-              '<i class="color-swatch" data-swatch="' + d.key + '" style="background:' + RP.colors[d.key] + '"></i></label>';
+              '<button type="button" class="color-swatch" data-swatch="' + d.key + '" title="Pick a colour" style="background:' + RP.colors[d.key] + '"></button></label>';
     });
     html += '</div>';
   });
@@ -37,6 +37,21 @@ RP.renderColorSettings = function() {
       var key = this.getAttribute('data-color');
       if (!RP.parseHex(this.value)) { this.value = RP.colors[key]; this.classList.remove('bad'); }
       else this.value = RP.colors[key];
+    });
+  }
+  // The swatch opens the picker; the colour follows it live, and goes back
+  // if it's cancelled
+  var swatches = host.querySelectorAll('[data-swatch]');
+  for (var w = 0; w < swatches.length; w++) {
+    swatches[w].addEventListener('click', function(e) {
+      e.preventDefault();
+      var key = this.getAttribute('data-swatch'), was = RP.colors[key], sw = this;
+      var input = host.querySelector('input[data-color="' + key + '"]');
+      var label = (RP.COLOR_DEFS.filter(function(d) { return d.key === key; })[0] || {}).label;
+      function show(hex) { sw.style.background = hex; if (input) { input.value = hex; input.classList.remove('bad'); } RP.setColor(key, hex); }
+      RP.pickColor({ value: was, title: label || 'Colour', anchor: sw, onInput: show }).then(function(hex) {
+        show(hex || was);
+      });
     });
   }
   var reset = document.getElementById('btn-colors-reset');

@@ -165,6 +165,20 @@ RP.groupVisible = function(groupId, groups) {
   return true;                               // a dangling id must not hide anything
 };
 
+// A group's own colour for its geometry ('#rrggbb'), or null: drawn in the
+// usual colours. The Obstacles group has its own (Config > Appearance).
+RP.groupColor = function(groupId) {
+  var g = groupId != null ? RP.findGroup(groupId) : null;
+  return g && !g.isObstacles && g.color ? g.color : null;
+};
+RP.setGroupColor = function(groupId, hex) {
+  var g = RP.findGroup(groupId);
+  if (!g) return false;
+  var h = hex ? RP.parseHex(hex) : null;
+  if (h) g.color = h; else delete g.color;
+  return true;
+};
+
 RP.addGroup = function(name) {
   RP.ensureDefaultGroup();
   var g = { id: RP.nextGroupId++, name: String(name || 'Group ' + (RP.groups.length + 1)), visible: true };

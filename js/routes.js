@@ -338,6 +338,31 @@ RP.updateLayerList = function() {
       });
     };
     gc.head.appendChild(title);
+    // Its colour: the swatch opens the picker (not for Obstacles - theirs is
+    // in Config > Appearance)
+    if (!grp.isObstacles) {
+      var sw = document.createElement('button');
+      sw.className = 'geo-col-color' + (grp.color ? '' : ' is-auto');
+      if (grp.color) sw.style.background = grp.color;
+      sw.title = grp.color ? 'Colour ' + grp.color + ' - click to change' : 'Give this group a colour of its own';
+      sw.onclick = function(e) {
+        e.stopPropagation();
+        var was = grp.color || null;
+        RP.pickColor({
+          value: was || '#87d7ff', title: grp.name + ' colour', anchor: sw, clearable: true,
+          onInput: function(hex) { grp.color = hex; RP.render(); }
+        }).then(function(hex) {
+          // Back as it was, then (if kept) set it as one undo step
+          if (was) grp.color = was; else delete grp.color;
+          if (hex !== null && (hex || null) !== was) {
+            RP.pushHistory(hex ? 'Group colour' : 'Clear group colour');
+            RP.setGroupColor(grp.id, hex);
+          }
+          RP.updateLayerList(); RP.render();
+        });
+      };
+      gc.head.appendChild(sw);
+    }
     gc.head.appendChild(eyeButton(grp.visible !== false, grp.visible === false ? 'Show group' : 'Hide group', function() {
       RP.pushHistory(grp.visible === false ? 'Show group' : 'Hide group');
       RP.setGroupVisible(grp.id, grp.visible === false);

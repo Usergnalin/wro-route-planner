@@ -97,6 +97,10 @@ RP.render = function() {
     // robot's own frame.
     if (l.role === RP.OBSTACLE_ROLE && !isSel && !isHover) color = inRouteMode ? RP.colorAlpha(RP.colors.obstacle, 0.55) : RP.colors.obstacle;
     if (l.role === RP.DRIVE_ROLE && !isSel && !isHover) color = RP.colors.driveAxis;
+    // A group with a colour of its own: its geometry in it (dimmed in Route
+    // mode, like all geometry there)
+    var lGroupCol = !isSel && !isHover && (!l.role || l.role === 'construction') ? RP.groupColor(l.group) : null;
+    if (lGroupCol) color = inRouteMode ? RP.colorAlpha(lGroupCol, 0.45) : lGroupCol;
     // Reference lines (mat lines from the photo) are fixed, read-only: their
     // own colour, whatever the solver says about the drawn geometry
     if (l.role === RP.REFERENCE_ROLE && !isSel && !isHover) {
@@ -136,6 +140,8 @@ RP.render = function() {
     if (smc.role === RP.OBSTACLE_ROLE && !smSel && !smHover) {
       smColor = inRouteMode ? RP.colorAlpha(RP.colors.obstacle, 0.55) : RP.colors.obstacle;
     }
+    var smGroupCol = !smSel && !smHover && (!smc.role || smc.role === 'construction') ? RP.groupColor(smc.group) : null;
+    if (smGroupCol) smColor = inRouteMode ? RP.colorAlpha(smGroupCol, 0.45) : smGroupCol;
     // The tangents through the corner point(s), faint, so it is obvious
     // the corner points are the handles that shape it.
     if (!inRouteMode) {
@@ -196,6 +202,8 @@ RP.render = function() {
                         : (spHover ? RP.HOVER_GEO_COLOR
                         : (inRouteMode ? 'rgba(150,190,150,0.5)'
                                        : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#ffffff')));
+    var spGroupCol = !spSel && !spHover ? RP.groupColor(sp.group) : null;
+    if (spGroupCol) spColor = inRouteMode ? RP.colorAlpha(spGroupCol, 0.5) : spGroupCol;
     var spR = (spSel || spHover ? 6 : 4.5) / RP.scale;
     ctx.strokeStyle = spColor;
     ctx.lineWidth = (spSel || spHover ? 2.5 : 1.8) / RP.scale;

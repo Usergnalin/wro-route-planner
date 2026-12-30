@@ -1,5 +1,23 @@
 # Changes — 2026-12-28
 
+## A colour picker, and colours for geometry groups
+
+**Added:** a colour picker (js/ui/color-picker.js): a hue / saturation
+wheel, a brightness slider, a swatch, the hex code, and R G B / H S V
+fields that all follow each other. What it colours changes live while you
+choose; the tick or Enter keeps it, the cross, Esc or a click outside puts
+it back. Config > Appearance: click a colour's swatch to pick it (the hex
+field still works).
+
+**Added:** geometry groups can have a colour of their own: the round swatch
+in a group's column header. Its lines, curves and points are drawn in it
+(dimmed in Route mode, like all geometry there) instead of the solver's
+status colours; selected and hovered geometry still show as such. "None"
+in the picker takes it off again. One undo step; saved with the project.
+Not for Obstacles - their colour is in Config > Appearance.
+
+**Tests:** tests/colors.js (colour maths, group colours).
+
 ## Robot bridge: route times, and Send to robot
 
 **Added:** Config > General > **Robot bridge** - the address of a small
