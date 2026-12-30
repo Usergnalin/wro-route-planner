@@ -73,4 +73,16 @@ check('without a colour of its own, a group shows what its geometry is drawn in'
   assert(RP.groupDefaultColor([]) === (RP.sketchStatusColor ? RP.sketchStatusColor() : '#ffffff'), 'drawn: the status colour');
 });
 
+check('field walls put in Obstacles are obstacles too, and still field walls', () => {
+  const RP = fresh();
+  RP.imgNaturalW = 2000; RP.imgNaturalH = 1000;
+  RP.createFieldBoundary();
+  const walls = RP.fieldLineIds();
+  assert(walls.length === 4, 'four walls');
+  const before = RP.obstacleSegments().length;
+  RP.setGeometryGroupMany(walls, RP.ensureObstacleGroup().id);
+  assert(RP.obstacleSegments().length === before + 4, 'the collision check sees them: ' + RP.obstacleSegments().length);
+  assert(RP.fieldLineIds().length === 4, 'wall aligns still find them');
+});
+
 if (!report()) process.exitCode = 1;

@@ -24,7 +24,14 @@ Not for Obstacles - their colour is in Config > Appearance.
 **Changed:** a group header's eye and ✕ slide in from the right on hover,
 eye first, like the rows' (shown while the group is hidden).
 
-**Tests:** tests/colors.js (colour maths, group colours).
+**Fixed:** field walls moved into the Obstacles group stayed grey and,
+worse, weren't obstacles for the collision check (only drawn lines turned
+into obstacles there). Anything in the Obstacles group is an obstacle now:
+red, and checked. Field walls keep being field walls (wall aligns find
+them).
+
+**Tests:** tests/colors.js (colour maths, group colours, field walls as
+obstacles).
 
 ## Robot bridge: route times, and Send to robot
 

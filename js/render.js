@@ -95,7 +95,9 @@ RP.render = function() {
     // looked up, so they keep their own colour whatever the solver
     // status is: red for "do not drive through this", cyan for the
     // robot's own frame.
-    if (l.role === RP.OBSTACLE_ROLE && !isSel && !isHover) color = inRouteMode ? RP.colorAlpha(RP.colors.obstacle, 0.55) : RP.colors.obstacle;
+    // ...and anything else in the Obstacles group is one too (field walls put there)
+    var inObstacles = l.role === RP.OBSTACLE_ROLE || (RP.obstacleGroup && RP.obstacleGroup() && l.group === RP.obstacleGroup().id);
+    if (inObstacles && !isSel && !isHover) color = inRouteMode ? RP.colorAlpha(RP.colors.obstacle, 0.55) : RP.colors.obstacle;
     if (l.role === RP.DRIVE_ROLE && !isSel && !isHover) color = RP.colors.driveAxis;
     // A group with a colour of its own: its geometry in it (dimmed in Route
     // mode, like all geometry there)
@@ -138,7 +140,7 @@ RP.render = function() {
     if (smc.role === RP.REFERENCE_ROLE && !smSel && !smHover) {
       smColor = RP.colorAlpha(RP.groupColor(smc.group) || RP.colors.reference, (inRouteMode ? 0.45 : 1) * ((RP.constructionMeta[smc.id] || {}).refKind === 'edge' ? 0.55 : 1));
     }
-    if (smc.role === RP.OBSTACLE_ROLE && !smSel && !smHover) {
+    if ((smc.role === RP.OBSTACLE_ROLE || (RP.obstacleGroup && RP.obstacleGroup() && smc.group === RP.obstacleGroup().id)) && !smSel && !smHover) {
       smColor = inRouteMode ? RP.colorAlpha(RP.colors.obstacle, 0.55) : RP.colors.obstacle;
     }
     var smGroupCol = !smSel && !smHover && (!smc.role || smc.role === 'construction') ? RP.groupColor(smc.group) : null;

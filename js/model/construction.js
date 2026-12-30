@@ -1216,12 +1216,15 @@ RP.obstacleSegments = function() {
   var sk = doc.sketch, meta = doc.constructionMeta;
   var segs = [];
   if (!sk) return segs;
+  var obGroup = (doc.groups || []).filter(function(g) { return g.isObstacles; })[0];
   var ids = RP.Sketch.entityIds(sk);
   for (var i = 0; i < ids.length; i++) {
     var e = sk.entities[ids[i]];
     if (!e) continue;
     var m = meta[e.id];
-    if (!m || m.role !== RP.OBSTACLE_ROLE) continue;
+    // An obstacle, or anything else put in the Obstacles group (field walls
+    // keep their role there - wall aligns still find them)
+    if (!m || !(m.role === RP.OBSTACLE_ROLE || (obGroup && m.group === obGroup.id && m.role !== RP.POINT_ROLE))) continue;
     // Hidden means inert, group or line — matching every other consumer.
     if (m.visible === false || !RP.groupVisible(m.group, doc.groups)) continue;
     if (e.type === 'line') {
