@@ -241,6 +241,19 @@ RP.renderStep = function(st, len, num) {
 };
 
 RP.generateCode = function(route) {
+  return RP.generateCodeWithMap(route).code;
+};
+
+// The code, and which action each of its lines came from: { code, actions:
+// [{ line (1-based), id }] } - so something that runs the code (the robot
+// bridge, js/ui/bridge.js) can say things per action.
+RP.generateCodeWithMap = function(route) {
+  var map = [];
+  var text = generateCodeLines(route, map);
+  return { code: text, actions: map };
+};
+
+function generateCodeLines(route, map) {
   if (!route || !RP.calibration) return '';
 
   RP.ensureCodeConfig();
@@ -331,17 +344,24 @@ RP.generateCode = function(route) {
       continue;
     }
     var line = RP.renderStep(st, len, num);
-    if (line != null) lines_out.push(line);
+    if (line != null) {
+      // A template can render more than one line: each is the action's
+      String(line).split('\n').forEach(function(l, k) {
+        if (st.actionId != null) map.push({ line: lines_out.length + 1, id: st.actionId });
+        lines_out.push(l);
+      });
+    }
   }
 
   return lines_out.join('\n');
-};
+}
 
 RP.updateInstructions = function() {
   if (!RP.dom.codeOutput) return;
   if (RP.updateCodeWarnings) RP.updateCodeWarnings();
   if (!RP.instructionsVisible) {
     RP.dom.codeOutput.textContent = '';
+    if (RP.bridgeSchedule) RP.bridgeSchedule();
     return;
   }
   var active = RP.getActiveRoute();
@@ -355,7 +375,9 @@ RP.updateInstructions = function() {
     return;
   }
   try {
-    RP.dom.codeOutput.textContent = RP.generateCode(active);
+    var codeText = RP.generateCode(active);
+    RP.dom.codeOutput.textContent = codeText;
+    if (RP.bridgeSchedule) RP.bridgeSchedule(false, codeText);
   } catch (e) {
     console.error('generateCode failed:', e);
     RP.dom.codeOutput.textContent = '// Error generating code - check console.';

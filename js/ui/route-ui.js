@@ -533,7 +533,8 @@ RP.updateRouteModePanel = function() {
       var res = RP.resolveRoute(route);
       if (res.ok) {
         statusEl.textContent = res.moves.length + ' move' +
-          (res.moves.length === 1 ? '' : 's') + ' · connected';
+          (res.moves.length === 1 ? '' : 's') + ' · connected' + (RP.routeTimeText ? RP.routeTimeText() : '');
+        statusEl.title = RP.routeTimeTitle ? RP.routeTimeTitle() : '';
         RP.setTone(statusEl, 'info');
       } else if (res.code === 'EMPTY') {
         statusEl.textContent = 'Empty — click geometry to add a move';
@@ -773,6 +774,9 @@ RP.updateActionList = function() {
 
       row.appendChild(glyph);
       row.appendChild(lbl);
+      // How long it takes, from the robot bridge (js/ui/bridge.js)
+      var tm = RP.actionTimeEl ? RP.actionTimeEl(act) : null;
+      if (tm) row.appendChild(tm);
       // Eye and ✕ slide in from the right on hover, as in the geometry list
       var tray = document.createElement('span');
       tray.className = 'geo-row-actions';

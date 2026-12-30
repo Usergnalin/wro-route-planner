@@ -213,6 +213,7 @@
     <!-- ---- ROUTE MODE ---- -->
     <section id="instr-panel" class="side-panel">
       <div class="side-panel-header" onclick="togglePanel(this.parentElement)"><i data-icon="code"></i><span class="sp-title">Generated code</span>
+        <button id="btn-send-robot" class="pill-btn small" style="display:none" title="Send the code to the robot through the robot bridge"><i data-icon="upload"></i><span>Send to robot</span></button>
         <button id="btn-copy-code" class="pill-btn small" onclick="event.stopPropagation()"><i data-icon="copy"></i><span>Copy</span></button><i data-icon="chevron-down"></i></div>
       <div class="side-panel-body">
         <div id="code-warnings" class="hidden"></div>
@@ -252,6 +253,13 @@
     <h4 class="modal-section">Autosave</h4>
     <label class="field-row">Save edits to the project file <select id="autosave-mode"><option value="on">Automatically</option><option value="off">Only when I save</option></select></label>
     <div class="hint" id="autosave-hint">Automatically: a few seconds after each edit, once the project has a file. Only when I save: nothing is written until Ctrl+S. Saved with the project.</div>
+
+    <!-- Robot bridge (js/ui/bridge.js, BRIDGE.md), saved with the project -->
+    <h4 class="modal-section">Robot bridge</h4>
+    <div class="field-row">Address <span class="bridge-row"><input type="text" id="bridge-url" spellcheck="false" placeholder="http://localhost:8340"><button id="bridge-connect" class="pill-btn">Connect</button></span></div>
+    <label class="field-row">Estimate times after each change <input type="checkbox" id="bridge-live" checked></label>
+    <div class="hint bridge-status" id="bridge-status">Not connected.</div>
+    <div class="hint">A small program next to your robot's code that says how long each action takes and can send the code to the robot (for this robot: <code>python3 tools/bridge.py</code> in the robot repo). Leave empty for none. Saved with the project.</div>
   </div>
 
   <!-- Canvas display and colours, saved with the project -->
@@ -328,6 +336,7 @@
 <script src="js/ui/line-review.js"></script>
 <script src="js/ui/route-ui.js"></script>
 <script src="js/ui/route-insert.js"></script>
+<script src="js/ui/bridge.js"></script>
 <script src="js/ui/params-ui.js"></script>
 <script src="js/ui/sim-ui.js"></script>
 <script src="js/events.js"></script>
