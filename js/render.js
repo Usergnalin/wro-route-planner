@@ -95,13 +95,20 @@ RP.render = function() {
     // looked up, so they keep their own colour whatever the solver
     // status is: red for "do not drive through this", cyan for the
     // robot's own frame.
-    if (l.role === RP.OBSTACLE_ROLE && !isSel && !isHover) color = inRouteMode ? RP.colorAlpha(RP.colors.obstacle, 0.55) : RP.colors.obstacle;
+    // ...and anything else in the Obstacles group is one too (field walls put there)
+    var inObstacles = l.role === RP.OBSTACLE_ROLE || (RP.obstacleGroup && RP.obstacleGroup() && l.group === RP.obstacleGroup().id);
+    if (inObstacles && !isSel && !isHover) color = inRouteMode ? RP.colorAlpha(RP.colors.obstacle, 0.55) : RP.colors.obstacle;
     if (l.role === RP.DRIVE_ROLE && !isSel && !isHover) color = RP.colors.driveAxis;
+    // A group with a colour of its own: its geometry in it (dimmed in Route
+    // mode, like all geometry there)
+    var lGroupCol = !isSel && !isHover && (!l.role || l.role === 'construction') ? RP.groupColor(l.group) : null;
+    if (lGroupCol) color = inRouteMode ? RP.colorAlpha(lGroupCol, 0.45) : lGroupCol;
     // Reference lines (mat lines from the photo) are fixed, read-only: their
     // own colour, whatever the solver says about the drawn geometry
     if (l.role === RP.REFERENCE_ROLE && !isSel && !isHover) {
       var refEdge = (RP.constructionMeta[l.id] || {}).refKind === 'edge';
-      color = RP.colorAlpha(RP.colors.reference, (inRouteMode ? 0.45 : 1) * (refEdge ? 0.55 : 1));
+      // a group's own colour recolours them too (edges stay fainter)
+      color = RP.colorAlpha(RP.groupColor(l.group) || RP.colors.reference, (inRouteMode ? 0.45 : 1) * (refEdge ? 0.55 : 1));
     }
     // Hover is drawn thicker than selection for the same reason the route
     // halo is: the cursor is over the list, not the geometry.
@@ -131,11 +138,13 @@ RP.render = function() {
                         : (inRouteMode ? 'rgba(90,150,90,0.45)'
                                        : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#ffffff')));
     if (smc.role === RP.REFERENCE_ROLE && !smSel && !smHover) {
-      smColor = RP.colorAlpha(RP.colors.reference, (inRouteMode ? 0.45 : 1) * ((RP.constructionMeta[smc.id] || {}).refKind === 'edge' ? 0.55 : 1));
+      smColor = RP.colorAlpha(RP.groupColor(smc.group) || RP.colors.reference, (inRouteMode ? 0.45 : 1) * ((RP.constructionMeta[smc.id] || {}).refKind === 'edge' ? 0.55 : 1));
     }
-    if (smc.role === RP.OBSTACLE_ROLE && !smSel && !smHover) {
+    if ((smc.role === RP.OBSTACLE_ROLE || (RP.obstacleGroup && RP.obstacleGroup() && smc.group === RP.obstacleGroup().id)) && !smSel && !smHover) {
       smColor = inRouteMode ? RP.colorAlpha(RP.colors.obstacle, 0.55) : RP.colors.obstacle;
     }
+    var smGroupCol = !smSel && !smHover && (!smc.role || smc.role === 'construction') ? RP.groupColor(smc.group) : null;
+    if (smGroupCol) smColor = inRouteMode ? RP.colorAlpha(smGroupCol, 0.45) : smGroupCol;
     // The tangents through the corner point(s), faint, so it is obvious
     // the corner points are the handles that shape it.
     if (!inRouteMode) {
@@ -196,6 +205,8 @@ RP.render = function() {
                         : (spHover ? RP.HOVER_GEO_COLOR
                         : (inRouteMode ? 'rgba(150,190,150,0.5)'
                                        : (RP.sketchStatusColor ? RP.sketchStatusColor() : '#ffffff')));
+    var spGroupCol = !spSel && !spHover ? RP.groupColor(sp.group) : null;
+    if (spGroupCol) spColor = inRouteMode ? RP.colorAlpha(spGroupCol, 0.5) : spGroupCol;
     var spR = (spSel || spHover ? 6 : 4.5) / RP.scale;
     ctx.strokeStyle = spColor;
     ctx.lineWidth = (spSel || spHover ? 2.5 : 1.8) / RP.scale;

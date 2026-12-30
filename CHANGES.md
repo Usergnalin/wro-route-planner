@@ -1,5 +1,38 @@
 # Changes — 2026-12-28
 
+## A colour picker, and colours for geometry groups
+
+**Added:** a colour picker (js/ui/color-picker.js): a hue / saturation
+wheel, a brightness slider, a swatch, the hex code, and R G B / H S V
+fields that all follow each other. What it colours changes live while you
+choose; the tick or Enter keeps it, the cross, Esc or a click outside puts
+it back. Config > Appearance: click a colour's swatch to pick it (the hex
+field still works).
+
+**Added:** geometry groups can have a colour of their own: click the marker
+left of a group's name in its column header - the pencil of the group new
+geometry goes into, the cone of Obstacles, a dot for the rest. It shows the
+group's colour (without one, the colour its geometry is drawn in - mat lines
+their reference colour, edges fainter, drawn geometry the solver status
+colour; for Obstacles the configured obstacle colour, which it also edits).
+A group's colour recolours mat lines in it too. Its lines, curves and points are drawn in it
+(dimmed in Route mode, like all geometry there) instead of the solver's
+status colours; selected and hovered geometry still show as such. "None"
+in the picker takes it off again. One undo step; saved with the project.
+Not for Obstacles - their colour is in Config > Appearance.
+
+**Changed:** a group header's eye and ✕ slide in from the right on hover,
+eye first, like the rows' (shown while the group is hidden).
+
+**Fixed:** field walls moved into the Obstacles group stayed grey and,
+worse, weren't obstacles for the collision check (only drawn lines turned
+into obstacles there). Anything in the Obstacles group is an obstacle now:
+red, and checked. Field walls keep being field walls (wall aligns find
+them).
+
+**Tests:** tests/colors.js (colour maths, group colours, field walls as
+obstacles).
+
 ## Robot bridge: route times, and Send to robot
 
 **Added:** Config > General > **Robot bridge** - the address of a small
