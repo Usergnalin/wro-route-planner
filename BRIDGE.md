@@ -30,6 +30,10 @@ file, so the bridge must answer CORS:
 
 and an `OPTIONS` request with 204. Listen on localhost only.
 
+The planner online is https, and browsers only let an https page call plain
+http on `localhost`. For a bridge on another machine, tunnel it so it is
+localhost here: `ssh -L 8340:localhost:8340 thatmachine`.
+
 ### `GET /info`
 
 ```json
