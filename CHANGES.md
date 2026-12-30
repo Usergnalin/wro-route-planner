@@ -12,9 +12,10 @@ field still works).
 **Added:** geometry groups can have a colour of their own: click the marker
 left of a group's name in its column header - the pencil of the group new
 geometry goes into, the cone of Obstacles, a dot for the rest. It shows the
-group's colour (without one, the colour its geometry is drawn in - the
-solver status colour; for Obstacles the configured obstacle colour, which
-it also edits). Its lines, curves and points are drawn in it
+group's colour (without one, the colour its geometry is drawn in - mat lines
+their reference colour, edges fainter, drawn geometry the solver status
+colour; for Obstacles the configured obstacle colour, which it also edits).
+A group's colour recolours mat lines in it too. Its lines, curves and points are drawn in it
 (dimmed in Route mode, like all geometry there) instead of the solver's
 status colours; selected and hovered geometry still show as such. "None"
 in the picker takes it off again. One undo step; saved with the project.

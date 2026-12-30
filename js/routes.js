@@ -340,7 +340,7 @@ RP.updateLayerList = function() {
     // drawn in without one. Obstacles' is the configured one.
     var sw = document.createElement('button');
     var own = grp.isObstacles ? null : grp.color || null;
-    var shown = grp.isObstacles ? RP.colors.obstacle : own || RP.groupDefaultColor();
+    var shown = grp.isObstacles ? RP.colors.obstacle : own || RP.groupDefaultColor(members);
     // The group's marker, in its colour: the cone for Obstacles, the pencil
     // for the group new geometry goes into, a dot for the rest
     sw.className = 'geo-col-color' + (own || grp.isObstacles ? '' : ' is-auto');
@@ -360,7 +360,7 @@ RP.updateLayerList = function() {
       }
       var was = grp.color || null;
       RP.pickColor({
-        value: was || shown, title: grp.name + ' colour', anchor: sw, clearable: true,
+        value: was || cssToHex(shown), title: grp.name + ' colour', anchor: sw, clearable: true,
         onInput: function(hex) { grp.color = hex; RP.render(); }
       }).then(function(hex) {
         // Back as it was, then (if kept) set it as one undo step
@@ -461,6 +461,12 @@ RP.updateLayerList = function() {
   if (RP.selectedLineId != null && RP.selectedLineId !== RP._listShownSel) scrollToGeoRow(RP.selectedLineId);
   RP._listShownSel = RP.selectedLineId;
 };
+
+// '#rrggbb' or 'rgb(a)(r,g,b,...)' -> '#rrggbb' (the picker starts from it)
+function cssToHex(c) {
+  var m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(String(c));
+  return m ? RP.rgbToHex(+m[1], +m[2], +m[3]) : (RP.parseHex(c) || '#ffffff');
+}
 
 // One geometry row: the tool's icon, its number and length; eye and ✕
 // slide in from the right on hover. Draggable to another group.

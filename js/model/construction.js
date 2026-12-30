@@ -171,10 +171,25 @@ RP.groupColor = function(groupId) {
   var g = groupId != null ? RP.findGroup(groupId) : null;
   return g && !g.isObstacles && g.color ? g.color : null;
 };
-// What a group's geometry is drawn in without a colour of its own: the
-// solver's status colour in Sketch mode, the dimmed guide in Route mode
-RP.groupDefaultColor = function() {
-  if (RP.editMode === 'route') return 'rgba(90,150,90,0.45)';
+// What a group's geometry is drawn in without a colour of its own, from
+// what's in it (the most of): mat lines their reference colour (edges
+// fainter), field walls and the drive axis theirs, drawn geometry the
+// solver's status colour - dimmed in Route mode, as render.js draws them
+RP.groupDefaultColor = function(members) {
+  var route = RP.editMode === 'route';
+  var count = {}, best = null;
+  (members || []).forEach(function(v) {
+    var k = v.role === RP.REFERENCE_ROLE ? ((RP.constructionMeta[v.id] || {}).refKind === 'edge' ? 'edge' : 'reference')
+          : v.role === RP.FIELD_ROLE || v.role === RP.DRIVE_ROLE || v.role === RP.OBSTACLE_ROLE ? v.role : 'drawn';
+    count[k] = (count[k] || 0) + 1;
+    if (!best || count[k] > count[best]) best = k;
+  });
+  if (best === 'reference' || best === 'edge')
+    return RP.colorAlpha(RP.colors.reference, (route ? 0.45 : 1) * (best === 'edge' ? 0.55 : 1));
+  if (best === RP.FIELD_ROLE) return RP.colorAlpha(RP.colors.fieldWall, route ? 0.30 : 0.75);
+  if (best === RP.DRIVE_ROLE) return RP.colors.driveAxis;
+  if (best === RP.OBSTACLE_ROLE) return RP.colors.obstacle;
+  if (route) return 'rgba(90,150,90,0.45)';
   return RP.sketchStatusColor ? RP.sketchStatusColor() : '#ffffff';
 };
 RP.setGroupColor = function(groupId, hex) {

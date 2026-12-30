@@ -62,4 +62,15 @@ check('a group colour is saved with the project and undone like any edit', () =>
   assert(RP.groupColor(RP.findGroup(g.id) ? g.id : -1) === null, 'undone');
 });
 
+check('without a colour of its own, a group shows what its geometry is drawn in', () => {
+  const RP = fresh();
+  RP.addReferenceLines([{ a: { x: 0, y: 0 }, b: { x: 100, y: 0 } }], 'centre');
+  RP.addReferenceLines([{ a: { x: 0, y: 10 }, b: { x: 100, y: 10 } }], 'edge');
+  const views = RP.lines.concat(RP.smooths || []);
+  const of = name => { const g = RP.groups.filter(x => x.name === name)[0]; return views.filter(v => v.group === g.id); };
+  assert(RP.groupDefaultColor(of('Mat lines')) === RP.colorAlpha(RP.colors.reference, 1), 'mat lines: the reference colour');
+  assert(RP.groupDefaultColor(of('Mat line edges')) === RP.colorAlpha(RP.colors.reference, 0.55), 'edges: fainter');
+  assert(RP.groupDefaultColor([]) === (RP.sketchStatusColor ? RP.sketchStatusColor() : '#ffffff'), 'drawn: the status colour');
+});
+
 if (!report()) process.exitCode = 1;
