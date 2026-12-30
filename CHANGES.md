@@ -10,11 +10,16 @@ it back. Config > Appearance: click a colour's swatch to pick it (the hex
 field still works).
 
 **Added:** geometry groups can have a colour of their own: the round swatch
-in a group's column header. Its lines, curves and points are drawn in it
+left of a group's name in its column header (without one it shows the
+colour its geometry is drawn in - the solver status colour; for Obstacles
+the configured obstacle colour, which it also edits). Its lines, curves and points are drawn in it
 (dimmed in Route mode, like all geometry there) instead of the solver's
 status colours; selected and hovered geometry still show as such. "None"
 in the picker takes it off again. One undo step; saved with the project.
 Not for Obstacles - their colour is in Config > Appearance.
+
+**Changed:** a group header's eye and ✕ slide in from the right on hover,
+eye first, like the rows' (shown while the group is hidden).
 
 **Tests:** tests/colors.js (colour maths, group colours).
 

@@ -725,6 +725,11 @@ body.insert-dragging,body.insert-dragging *{cursor:copy!important;user-select:no
 .cp-fields label{display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px}
 .cp-fields input{width:100%;min-width:0;text-align:center;background:var(--card-2);border:1px solid var(--border);border-radius:6px;color:var(--fg);padding:4px}
 button.color-swatch{cursor:pointer;padding:0}
-.geo-col-color{width:14px;height:14px;flex-shrink:0;margin:0 3px;padding:0;border-radius:50%;border:1px solid var(--border-strong);cursor:pointer}
-.geo-col-color.is-auto{background:conic-gradient(#ff6b6b,#ffd166,#06d6a0,#4cc9f0,#b388ff,#ff6b6b);opacity:.35}
-.geo-col-color.is-auto:hover{opacity:.8}
+.geo-col-color{width:12px;height:12px;flex-shrink:0;margin:0 6px 0 0;padding:0;border-radius:50%;border:1px solid rgba(0,0,0,.5);box-shadow:0 0 0 1px var(--border-strong);cursor:pointer}
+.geo-col-color:hover{box-shadow:0 0 0 2px var(--primary-line)}
+/* Group header: eye and ✕ slide in from the right like the rows' */
+.geo-col-head{position:relative;overflow:hidden}
+.geo-col-head .geo-row-actions{background:linear-gradient(to right,transparent,var(--card) 12px)}
+.geo-col.is-current .geo-col-head .geo-row-actions{background:linear-gradient(to right,transparent,var(--card-3) 12px)}
+.geo-col-head:hover .geo-row-actions,.geo-col.is-off .geo-col-head .geo-row-actions{transform:translateX(0);opacity:1;pointer-events:auto}
+.geo-col-head .layer-del-btn{opacity:1;pointer-events:auto}

@@ -171,6 +171,12 @@ RP.groupColor = function(groupId) {
   var g = groupId != null ? RP.findGroup(groupId) : null;
   return g && !g.isObstacles && g.color ? g.color : null;
 };
+// What a group's geometry is drawn in without a colour of its own: the
+// solver's status colour in Sketch mode, the dimmed guide in Route mode
+RP.groupDefaultColor = function() {
+  if (RP.editMode === 'route') return 'rgba(90,150,90,0.45)';
+  return RP.sketchStatusColor ? RP.sketchStatusColor() : '#ffffff';
+};
 RP.setGroupColor = function(groupId, hex) {
   var g = RP.findGroup(groupId);
   if (!g) return false;
