@@ -1,5 +1,23 @@
 # Changes — 2026-12-28
 
+## Config > Controls: change the keyboard shortcuts
+
+**Added:** a Controls tab in Config listing every shortcut by what it does -
+the constraint keys (Dimension D, Coincident C, ...), delete, undo/redo,
+the polyline's straight/curve switch, the mode keys and the view keys.
+Click a key, press the new one (Ctrl/Alt/Shift combinations work); Esc
+cancels, Backspace leaves the action without a key, ↺ puts one back, and
+"Reset all" all of them. A key used by two actions that could clash is
+marked red. Tooltips and the canvas hint show the keys as set. Esc, Enter,
+the arrow keys, Ctrl (snap off) and Ctrl+S stay fixed and are listed.
+Changed keys are saved with the project (defaults aren't).
+
+js/ui/hotkeys.js (RP.HOTKEY_DEFS, RP.hotkeyAction); events.js asks it
+instead of comparing letters.
+
+**Tests:** tests/hotkeys.js (reading keys, defaults, rebinding, clashes,
+saving).
+
 ## A colour picker, and colours for geometry groups
 
 **Added:** a colour picker (js/ui/color-picker.js): a hue / saturation

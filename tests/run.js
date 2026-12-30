@@ -9,7 +9,7 @@ const { execFileSync } = require('child_process');
 const path = require('path');
 
 const SUITES = ['boot.js', 'sketch.js', 'construction.js', 'sketch-ui.js',
-                'route.js', 'documents.js', 'sim.js', 'action.js', 'route-ui.js', 'field.js', 'curve.js', 'smooth.js', 'ranges.js', 'polyline.js', 'sparse.js', 'reference.js', 'line-detect.js', 'start-area.js', 'autosave.js', 'bridge.js', 'colors.js', 'golden.js', 'build.js'];
+                'route.js', 'documents.js', 'sim.js', 'action.js', 'route-ui.js', 'field.js', 'curve.js', 'smooth.js', 'ranges.js', 'polyline.js', 'sparse.js', 'reference.js', 'line-detect.js', 'start-area.js', 'autosave.js', 'bridge.js', 'colors.js', 'hotkeys.js', 'golden.js', 'build.js'];
 let failed = 0;
 
 for (const suite of SUITES) {

@@ -41,6 +41,7 @@ RP.projectData = function() {
     matAdjust: Object.assign({}, RP.matAdjust),
     drawing: { lineMode: RP.drawPrefs.lineMode, edgePan: RP.drawPrefs.edgePan },
     bridge: RP.bridgeSettings ? RP.bridgeSettings() : undefined,
+    hotkeys: RP.hotkeys && Object.keys(RP.hotkeys).length ? JSON.parse(JSON.stringify(RP.hotkeys)) : undefined,
     nextIds: { wp: RP.nextWpId, seg: RP.nextSegId, route: RP.nextRouteId,
                action: RP.nextActionId },
     activeRouteId: RP.activeRouteId
@@ -169,6 +170,7 @@ RP.openProject = function(file, handle) {
         RP.setAutosave(data.autosave !== false);   // absent in older files: on
         // A project without one keeps whatever bridge is connected
         if (data.bridge && RP.applyBridgeSettings) RP.applyBridgeSettings(data.bridge);
+        if (RP.setHotkeys) RP.setHotkeys(data.hotkeys || null);   // none saved: the defaults
         RP.ensureCodeConfig();  // backfill any fields missing from old saves
         RP.setRobotOverlay(false);
         RP.undoStack = [];

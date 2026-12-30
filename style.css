@@ -735,3 +735,17 @@ button.color-swatch{cursor:pointer;padding:0}
 .geo-col.is-current .geo-col-head .geo-row-actions{background:linear-gradient(to right,transparent,var(--card-3) 12px)}
 .geo-col-head:hover .geo-row-actions,.geo-col.is-off .geo-col-head .geo-row-actions{transform:translateX(0);opacity:1;pointer-events:auto}
 .geo-col-head .layer-del-btn{opacity:1;pointer-events:auto}
+
+/* Config > Controls (js/ui/hotkeys.js) */
+.hk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 28px;max-width:760px}
+.hk-row{display:flex;align-items:center;gap:8px;min-height:30px}
+.hk-label{flex:1;min-width:0;color:var(--fg-2)}
+.hk-key{min-width:72px;padding:4px 10px;border-radius:6px;border:1px solid var(--border-strong);background:var(--card-2);color:var(--fg);font-family:var(--mono);font-size:12px;text-align:center;cursor:pointer}
+.hk-key:hover{border-color:var(--primary-line)}
+.hk-key i{color:var(--faint);font-style:italic}
+.hk-key.is-capturing{border-color:var(--primary);color:var(--primary)}
+.hk-key.is-clash{border-color:var(--bad);color:var(--bad)}
+.hk-key.is-fixed{cursor:default;color:var(--muted);background:transparent}
+.hk-reset{background:transparent;border:0;color:var(--muted);padding:2px;cursor:pointer;display:inline-flex}
+.hk-reset .ic{width:15px;height:15px}
+.hk-reset:hover{color:var(--fg)}
