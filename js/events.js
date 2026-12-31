@@ -806,6 +806,7 @@ RP.initEvents = function() {
   if (RP.wireConstraintPanel) RP.wireConstraintPanel();
   if (RP.wireModeSwitch) RP.wireModeSwitch();
   if (RP.wireBridgeControls) RP.wireBridgeControls();
+  if (RP.renderHotkeySettings) { RP.renderHotkeySettings(); RP.applyHotkeyLabels(); }
 
   var btnField = document.getElementById('btn-field-boundary');
   if (btnField) {
@@ -970,6 +971,10 @@ RP.initEvents = function() {
 
     if (isTypingTarget(e.target)) return;
 
+    // Which changeable shortcut this is, here (js/ui/hotkeys.js, Config > Controls)
+    var hk = RP.hotkeyAction ? RP.hotkeyAction(e) : null;
+    var hid = hk ? hk.id : null;
+
     // Drawing: Esc / Enter end the tool (a polyline keeps what's drawn),
     // M switches a polyline's next segment between straight and curve
     if (RP.editMode !== 'route' && RP.activeTool !== 'constrain' && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -979,7 +984,7 @@ RP.initEvents = function() {
         else RP.cancelDrawing();
         return;
       }
-      if (RP.activeTool === 'polyline' && String(e.key).toLowerCase() === 'm') {
+      if (hid === 'polyline.mode') {
         e.preventDefault();
         RP.polylineToggleMode();
         return;
@@ -988,8 +993,7 @@ RP.initEvents = function() {
 
     // Default mode: Delete removes the selected constraint, or else the
     // selected geometry
-    if (RP.editMode !== 'route' && RP.activeTool === 'constrain' &&
-        (e.key === 'Delete' || e.key === 'Backspace')) {
+    if (hid === 'delete') {
       if (RP.selectedConstraintId != null && RP.sketch && RP.sketch.constraints[RP.selectedConstraintId]) {
         e.preventDefault();
         RP.deleteConstraint(RP.selectedConstraintId);
@@ -1000,29 +1004,15 @@ RP.initEvents = function() {
       if (RP.deleteSelectedGeometry && RP.deleteSelectedGeometry()) { e.preventDefault(); return; }
     }
 
-    // Constraint shortcuts, constrain tool only so they cannot collide with
-    // anything else. Modifier combos (Ctrl+V etc.) are left alone.
-    if (RP.activeTool === 'constrain' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      // Panning moved to the arrow keys only, freeing WASD entirely — 'a'
-      // and 'd' now match FreeCAD: 'a' is the merged horizontal/vertical
-      // head (see RP.CONSTRAINT_MERGED.align — it picks whichever the
-      // selected line is already closer to), 'd' is the merged dimension
-      // head (length, gap to a line, radius, or angle between two lines).
-      // 'c' is the merged coincident head (point-point / point-line /
-      // point-arc). 'n' keeps the line-to-horizontal angle reachable on
-      // its own, since the merged dimension can't express it.
-      var CONSTRAINT_KEYS = {
-        c: 'coincident', d: 'distance', a: 'align', h: 'horizontal',
-        v: 'vertical', n: 'angle', l: 'fix',
-        t: 'tangent', e: 'equal'
-      };
-      var ckType = CONSTRAINT_KEYS[String(e.key).toLowerCase()];
-      if (ckType) {
-        e.preventDefault();
-        var ckRes = RP.promptConstraint(ckType);
-        if (ckRes && !ckRes.ok && !ckRes.cancelled && ckRes.message) RP.showMessage(ckRes.message);
-        return;
-      }
+    // Constraint shortcuts: the default tool in Sketch mode only, so they
+    // can't collide with anything else (keys in Config > Controls; 'a' is
+    // the merged horizontal/vertical head, RP.CONSTRAINT_MERGED.align, 'd'
+    // the merged dimension head)
+    if (hk && hk.constraint) {
+      e.preventDefault();
+      var ckRes = RP.promptConstraint(hk.constraint);
+      if (ckRes && !ckRes.ok && !ckRes.cancelled && ckRes.message) RP.showMessage(ckRes.message);
+      return;
     }
 
     if (e.key === 'Escape') {
@@ -1043,31 +1033,24 @@ RP.initEvents = function() {
       return;
     }
 
-    // Mode switching. Digits pick a mode directly, Tab flips between them
-    // — none of these collide with arrow-key panning or the constraint letters.
-    if (!e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (e.key === '1') { e.preventDefault(); RP.setEditMode('sketch'); return; }
-      if (e.key === '2') { e.preventDefault(); RP.setEditMode('route'); return; }
-      if (e.key === 'Tab') {
-        e.preventDefault();
-        RP.setEditMode(RP.editMode === 'sketch' ? 'route' : 'sketch');
-        return;
-      }
+    // Modes, undo, view (keys in Config > Controls)
+    switch (hid) {
+      case 'mode.sketch': e.preventDefault(); RP.setEditMode('sketch'); return;
+      case 'mode.route':  e.preventDefault(); RP.setEditMode('route'); return;
+      case 'mode.flip':   e.preventDefault(); RP.setEditMode(RP.editMode === 'sketch' ? 'route' : 'sketch'); return;
+      case 'undo':        e.preventDefault(); RP.undo(); return;
+      case 'redo':        e.preventDefault(); RP.redo(); return;
+      case 'view.zoomIn': e.preventDefault(); RP.zoomAt(1.3); return;
+      case 'view.zoomOut': e.preventDefault(); RP.zoomAt(0.77); return;
+      case 'view.fit':    e.preventDefault(); RP.resetView(); return;
+      // The mat photo as taken, while it's muted (Config > Appearance)
+      case 'view.original': if (RP.matAdjusted && RP.matAdjusted()) { e.preventDefault(); RP.toggleMatOriginal(); } return;
     }
-
-    if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) { e.preventDefault(); RP.undo(); return; }
-    if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) { e.preventDefault(); RP.redo(); return; }
-
-    if (e.key === '+' || e.key === '=') { if (e.ctrlKey || e.metaKey) e.preventDefault(); RP.zoomAt(1.3); return; }
-    if (e.key === '-') { if (e.ctrlKey || e.metaKey) e.preventDefault(); RP.zoomAt(0.77); return; }
-    if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey) { RP.resetView(); return; }
-    // The mat photo as taken, while it's muted (Config > Appearance)
-    if ((e.key === 'o' || e.key === 'O') && !e.ctrlKey && !e.metaKey && RP.matAdjusted && RP.matAdjusted()) { RP.toggleMatOriginal(); return; }
 
     if (!e.ctrlKey && !e.metaKey) {
       var panStep = 30 / RP.scale;
       // Arrow keys only — WASD was freed up so 'a' and 'd' could become
-      // constraint hotkeys (see CONSTRAINT_KEYS above) without colliding
+      // constraint hotkeys (Config > Controls) without colliding
       // with panning. Unconditional: no tool may claim the arrow keys.
       switch (e.key.toLowerCase()) {
         case 'arrowup':    RP.offsetY += panStep; RP.render(); e.preventDefault(); return;

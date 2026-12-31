@@ -31,13 +31,13 @@
   </nav>
 
   <div class="tb-group">
-    <button id="btn-undo" class="icon-btn" title="Undo (Ctrl+Z)" aria-label="Undo"><i data-icon="undo"></i></button>
+    <button id="btn-undo" class="icon-btn" title="Undo (Ctrl+Z)" data-hotkey-title="Undo ({undo})" aria-label="Undo"><i data-icon="undo"></i></button>
     <button id="btn-redo" class="icon-btn" title="Redo (Ctrl+Y)" aria-label="Redo"><i data-icon="redo"></i></button>
   </div>
 
   <div id="mode-switch" class="segmented" role="tablist">
-    <button id="btn-mode-sketch" class="mode-btn active" title="Draw and constrain geometry (1 · Tab to flip)"><i data-icon="sketch"></i><span>Sketch</span></button>
-    <button id="btn-mode-route" class="mode-btn" title="Assign robot moves to existing geometry (2 · Tab to flip)"><i data-icon="route"></i><span>Route</span></button>
+    <button id="btn-mode-sketch" class="mode-btn active" title="Draw and constrain geometry (1 · Tab to flip)" data-hotkey-title="Draw and constrain geometry ({mode.sketch} · {mode.flip} to flip)"><i data-icon="sketch"></i><span>Sketch</span></button>
+    <button id="btn-mode-route" class="mode-btn" title="Assign robot moves to existing geometry (2 · Tab to flip)" data-hotkey-title="Assign robot moves to existing geometry ({mode.route} · {mode.flip} to flip)"><i data-icon="route"></i><span>Route</span></button>
   </div>
 
   <div id="top-bar-right">
@@ -47,8 +47,8 @@
     <div class="tb-group">
       <button id="btn-zoom-out" class="icon-btn" title="Zoom out" aria-label="Zoom out"><i data-icon="zoom-out"></i></button>
       <button id="btn-zoom-in" class="icon-btn" title="Zoom in" aria-label="Zoom in"><i data-icon="zoom-in"></i></button>
-      <button id="btn-fit" class="icon-btn" title="Fit to view (F)" aria-label="Fit to view"><i data-icon="fit"></i></button>
-      <button id="btn-mat-original" class="icon-btn" title="Show the mat photo as taken (O) - Config > Appearance mutes it" aria-label="Original mat photo" style="display:none"><i data-icon="image"></i></button>
+      <button id="btn-fit" class="icon-btn" title="Fit to view (F)" data-hotkey-title="Fit to view ({view.fit})" aria-label="Fit to view"><i data-icon="fit"></i></button>
+      <button id="btn-mat-original" class="icon-btn" title="Show the mat photo as taken (O) - Config > Appearance mutes it" data-hotkey-title="Show the mat photo as taken ({view.original}) - Config > Appearance mutes it" aria-label="Original mat photo" style="display:none"><i data-icon="image"></i></button>
     </div>
     <button id="btn-instr-toggle" class="pill-btn active" title="Show or hide the generated code panel"><i data-icon="code"></i><span>Code</span></button>
     <button id="btn-robot-config" class="pill-btn primary" title="Config: robot, code and parameters, display"><i data-icon="settings"></i><span>Config</span></button>
@@ -94,14 +94,14 @@
       <div id="constraint-dof" class="constraint-dof">Empty</div>
       <div id="constraint-selection" class="sidebar-hint">Nothing selected</div>
       <div class="constraint-palette">
-        <button class="constraint-btn" data-constraint="coincident"    title="Coincident (C) — 2 points, or a point and a line/curve"></button>
-        <button class="constraint-btn" data-constraint="distance"      title="Dimension (D) — a line's length, 2 points, a point and a line, a curve's radius, or 2 lines (angle)"></button>
-        <button class="constraint-btn" data-constraint="horizontal"    title="Horizontal (H, or A — picks whichever a selected line is closer to) — select 1 line"></button>
-        <button class="constraint-btn" data-constraint="vertical"      title="Vertical (V, or A — picks whichever a selected line is closer to) — select 1 line"></button>
-        <button class="constraint-btn" data-constraint="angle"         title="Angle (N) — select 1 or 2 lines"></button>
-        <button class="constraint-btn" data-constraint="fix"           title="Lock (L) — select 1 point"></button>
-        <button class="constraint-btn" data-constraint="tangent"       title="Tangent (T) — select a line and a curve"></button>
-        <button class="constraint-btn" data-constraint="equal"         title="Equal (E) — select 2 lines, or 2 curves"></button>
+        <button class="constraint-btn" data-constraint="coincident"    title="Coincident (C) — 2 points, or a point and a line/curve" data-hotkey-title="Coincident ({c.coincident}) — 2 points, or a point and a line/curve"></button>
+        <button class="constraint-btn" data-constraint="distance"      title="Dimension (D) — a line's length, 2 points, a point and a line, a curve's radius, or 2 lines (angle)" data-hotkey-title="Dimension ({c.distance}) — a line's length, 2 points, a point and a line, a curve's radius, or 2 lines (angle)"></button>
+        <button class="constraint-btn" data-constraint="horizontal"    title="Horizontal (H, or A — picks whichever a selected line is closer to) — select 1 line" data-hotkey-title="Horizontal ({c.horizontal}, or {c.align} — picks whichever a selected line is closer to) — select 1 line"></button>
+        <button class="constraint-btn" data-constraint="vertical"      title="Vertical (V, or A — picks whichever a selected line is closer to) — select 1 line" data-hotkey-title="Vertical ({c.vertical}, or {c.align} — picks whichever a selected line is closer to) — select 1 line"></button>
+        <button class="constraint-btn" data-constraint="angle"         title="Angle (N) — select 1 or 2 lines" data-hotkey-title="Angle ({c.angle}) — select 1 or 2 lines"></button>
+        <button class="constraint-btn" data-constraint="fix"           title="Lock (L) — select 1 point" data-hotkey-title="Lock ({c.fix}) — select 1 point"></button>
+        <button class="constraint-btn" data-constraint="tangent"       title="Tangent (T) — select a line and a curve" data-hotkey-title="Tangent ({c.tangent}) — select a line and a curve"></button>
+        <button class="constraint-btn" data-constraint="equal"         title="Equal (E) — select 2 lines, or 2 curves" data-hotkey-title="Equal ({c.equal}) — select 2 lines, or 2 curves"></button>
       </div>
       <button id="btn-auto-constrain" class="switch-row active" aria-pressed="true" title="Turn what you snap to while drawing into constraints (coincident, tangent, horizontal/vertical)"><i data-icon="constrain"></i><span>Auto-constrain</span><span class="switch" aria-hidden="true"></span></button>
     </section>
@@ -140,7 +140,7 @@
           <button id="empty-open-project" class="pill-btn"><i data-icon="open"></i><span>Open project…</span></button>
         </div>
       </div>
-      <div class="zoom-hint" id="zoom-hint">Scroll to zoom · Drag to pan · Arrow keys to pan · 1 Sketch / 2 Route · Tab to flip</div>
+      <div class="zoom-hint" id="zoom-hint" data-hotkey-text="Scroll to zoom · Drag to pan · Arrow keys to pan · {mode.sketch} Sketch / {mode.route} Route · {mode.flip} to flip">Scroll to zoom · Drag to pan · Arrow keys to pan · 1 Sketch / 2 Route · Tab to flip</div>
     </div>
     <!-- Readouts that used to fill the right sidebar. They are glanced at,
          not worked in, so they live in one line under the canvas and the
@@ -232,6 +232,7 @@
       <button class="modal-tab active" data-tab-target="general" role="tab" aria-selected="true"><i data-icon="settings"></i><span>General</span></button>
       <button class="modal-tab" data-tab-target="appearance" role="tab" aria-selected="false"><i data-icon="eye"></i><span>Appearance</span></button>
       <button class="modal-tab" data-tab-target="code" role="tab" aria-selected="false"><i data-icon="code"></i><span>Code &amp; parameters</span></button>
+      <button class="modal-tab" data-tab-target="controls" role="tab" aria-selected="false"><i data-icon="keyboard"></i><span>Controls</span></button>
     </div>
     <button id="btn-robot-close" class="icon-btn" title="Close (Esc)" aria-label="Close"><i data-icon="close"></i></button>
   </div>
@@ -282,6 +283,11 @@
   </div>
 
   <!-- Built by js/ui/params-ui.js: Output, then one page per movement. -->
+  <!-- Keyboard shortcuts (js/ui/hotkeys.js), saved with the project -->
+  <div data-tab-pane="controls" class="hidden">
+    <div id="hotkey-settings"></div>
+  </div>
+
   <div data-tab-pane="code" class="hidden code-layout">
     <nav id="movement-nav" aria-label="Movements"></nav>
     <div id="movement-page"></div>
@@ -340,6 +346,7 @@
 <script src="js/ui/bridge.js"></script>
 <script src="js/ui/params-ui.js"></script>
 <script src="js/ui/sim-ui.js"></script>
+<script src="js/ui/hotkeys.js"></script>
 <script src="js/events.js"></script>
 <script src="js/main.js"></script>
 </body>
