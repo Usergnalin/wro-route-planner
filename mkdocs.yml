@@ -1,0 +1,68 @@
+site_name: WRO Route Planner
+site_description: Plan WRO RoboMission routes on a photo of the mat and generate the robot's code.
+site_url: https://usergnalin.github.io/wro-route-planner/docs/
+repo_url: https://github.com/Usergnalin/wro-route-planner
+repo_name: Usergnalin/wro-route-planner
+edit_uri: edit/main/docs/
+strict: true
+
+theme:
+  name: material
+  palette:
+    - scheme: slate
+      primary: indigo
+      accent: light blue
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+    - scheme: default
+      primary: indigo
+      accent: light blue
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - content.code.copy
+    - search.highlight
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.keys
+  - pymdownx.snippets:
+      base_path: docs
+      check_paths: true
+
+nav:
+  - Home: index.md
+  - Using the planner:
+      - Getting started: guide/getting-started.md
+      - The mat photo and scale: guide/photo-and-scale.md
+      - Sketch mode: guide/sketch.md
+      - Geometry groups: guide/groups.md
+      - Route mode: guide/route.md
+      - Robot and collisions: guide/simulation.md
+      - Generated code: guide/code.md
+      - Projects and saving: guide/projects.md
+      - Config: guide/config.md
+      - Keyboard shortcuts: guide/shortcuts.md
+  - Robot bridge:
+      - What it is: bridge/index.md
+      - Protocol: bridge/protocol.md
+      - Writing one: bridge/example.md
+  - How it works:
+      - Architecture: internals/architecture.md
+      - Sketch and solver: internals/sketch-solver.md
+      - Routes and code: internals/routes-and-code.md
+      - Project file: internals/project-file.md
+      - Build, release, tests: internals/build-release-tests.md
+  - Roadmap: roadmap.md
+  - Changelog: https://github.com/Usergnalin/wro-route-planner/blob/main/CHANGES.md

@@ -37,3 +37,6 @@ WRO_Project_*.json
 
 # Per-machine Claude Code settings (launch.json is shared, this is not)
 .claude/settings.local.json
+
+# MkDocs output (`mkdocs build`); CI builds the docs itself
+site/

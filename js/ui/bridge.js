@@ -1,7 +1,8 @@
 /* ========================================================================
    bridge.js - A robot bridge: a small program next to the robot's own code
    that the planner can ask how long the route takes, and send the code to.
-   The protocol is in BRIDGE.md; any team can write one for their robot.
+   The protocol is in docs/bridge/protocol.md (the documentation site's
+   Robot bridge section); any team can write one for their robot.
 
      GET  {url}/info      { protocol, name, estimate, deploy, upload, notes }
      POST {url}/estimate  { code, actions: [{ line, id }] }

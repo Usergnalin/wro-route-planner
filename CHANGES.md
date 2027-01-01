@@ -1,5 +1,29 @@
 # Changes — 2026-12-28
 
+## Documentation reorganised: README, AGENTS.md, a docs site
+
+**Changed:** README.md is a short introduction for people visiting the repo
+(what it is, try it online / offline, features, development). Agent
+instructions moved to **AGENTS.md** (CLAUDE.md imports it): version control,
+the rules the code keeps, testing, docs, release, a code map, known issues.
+
+**Added:** a documentation site built with MkDocs Material from `docs/`
+(`mkdocs.yml`), published with the planner by `.github/workflows/pages.yml`
+at https://usergnalin.github.io/wro-route-planner/docs/ :
+
+- a guide to using the planner, page per area, written from the current UI;
+- the robot bridge section: what it is, the `wro-route-bridge/1` protocol
+  (was BRIDGE.md), and a minimal working bridge in Python to start from
+  (`docs/bridge/example_bridge.py`);
+- how it works inside: architecture, solver, routes and code, the project
+  file, build / release / tests; and a roadmap.
+
+Config > General > Robot bridge links to the bridge docs.
+
+**Removed:** AUDIT.md (a May 2026 audit of the old app; its open items are
+fixed) and docs/sketch-refactor-plan.md (the finished refactor's plan).
+Git history keeps both.
+
 ## Config > Controls: change the keyboard shortcuts
 
 **Added:** a Controls tab in Config listing every shortcut by what it does -
